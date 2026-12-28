@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Customer Reactivation Radar – demo con dati simulati</title>
+<meta name="claude:search" content="Demo cliccabile con dati simulati per broker di voli privati: lista prioritaria di clienti inattivi e preventivi in sospeso, scheda cliente con bozza email, registrazione degli esiti, test pilota con KPI e CSV, grafici su motivi e feedback post-volo. Grafica blu navy e crema.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2303253d'/%3E%3Cg fill='none' stroke='%233d87c8' stroke-width='2'%3E%3Ccircle cx='16' cy='16' r='10'/%3E%3Ccircle cx='16' cy='16' r='5'/%3E%3C/g%3E%3Cpath d='M16 16 24 9' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400..800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a href="#radar" class="logo">Cielo Radar</a>
+    <nav aria-label="Sezioni">
+      <a href="#radar">Radar</a>
+      <a href="#test">Test pilota</a>
+      <a href="#feedback">Feedback e motivi</a>
+      <a href="#info">Info</a>
+    </nav>
+    <span class="demo">Demo, dati simulati</span>
+  </div>
+</header>
+<main id="app" tabindex="-1"></main>
+<dialog id="dlg" aria-labelledby="dtitle"></dialog>
+<div id="toast" role="status" aria-live="polite" popover="manual"></div>
+<div id="tip" aria-hidden="true"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
