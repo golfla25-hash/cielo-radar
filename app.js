@@ -9,12 +9,12 @@
 
   /* ---------- Stato: nella demo resta nel browser, nel pilota sta nel database ---------- */
   const nuovo = (c) => ({ broker: c.broker, campione: c.campione, contatto: "", esito: "", risposta: "", minuti: "", motivo: "", note: "", oggetto: "", testo: "", scartato: false, esempio: false, storia: [] });
-  const vuoto = () => ({ finestra: D.finestra, schede: {}, feedback: [], azioni: [], ...(PILOTA && { contatti: [] }) });
+  const vuoto = () => ({ finestra: D.finestra, regole: structuredClone(D.regole), schede: {}, feedback: [], azioni: [], ...(PILOTA && { contatti: [] }) });
   let stato = vuoto(), salvabile = true;
   if (!PILOTA) try { stato = Object.assign(vuoto(), JSON.parse(localStorage.getItem(KEY))); } catch (e) { /* si parte da zero */ }
   D.contatti.forEach((c) => { stato.schede[c.id] = Object.assign(nuovo(c), stato.schede[c.id]); });
   const salva = () => { if (PILOTA) { PIL.salva(); return; } try { localStorage.setItem(KEY, JSON.stringify(stato)); } catch (e) { salvabile = false; } };
-  const ui = { filtro: "Tutti", broker: "", cerca: "" };
+  const ui = { filtro: "Tutti", broker: "", classe: "", cerca: "" };
 
   /* ---------- Utilità ---------- */
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -57,15 +57,29 @@
   const esiti = (c) => c.preventivo
     ? ["Preventivo confermato", "Modifica del volo", "Nuova richiesta", "Feedback utile", "Preventivo non confermato", "Nessuna risposta"]
     : ["Nuova richiesta", "Feedback utile", "Non interessato", "Nessuna risposta"];
-  const P = D.priorita;
+  const U = D.urgenza;
+  const mesiTesto = (n) => `${n} ${n === 1 ? "mese" : "mesi"}`;
+  /* Clienti silenti: la priorità dipende da quanti voli hanno fatto nei 12 mesi PRIMA dell'ultimo volo.
+     Contando i 12 mesi da oggi, chi è fermo da un anno risulterebbe sempre a zero.
+     Con lo storico (c.storico, le date dei voli) il conto è automatico; altrimenti vale il numero inserito.
+     Un collegamento al CRM dovrà solo riempire c.storico. Preventivi: priorità alta o media, con le loro regole. */
+  const voliAnno = (c) => c.storico ? c.storico.filter((g) => giorni(c.ultimoVolo, g) < 365).length : c.voliAnno;
+  const CLASSI = ["Alta", "Media", "Bassa"];
+  const classe = (c) => { const n = voliAnno(c), R = stato.regole; return c.preventivo ? (urgente(c) ? "Alta" : "Media") : !n ? "Da definire" : n >= R.alta.voli ? "Alta" : n >= R.media.voli ? "Media" : "Bassa"; };
+  // Senza il numero di voli vale la soglia più breve, così il cliente non viene dimenticato.
+  const soglia = (c) => { const r = stato.regole, k = classe(c).toLowerCase(); return r[k] ? r[k].mesi : Math.min(r.alta.mesi, r.media.mesi, r.bassa.mesi); };
+  const tagClasse = (c, prima = "") => { const k = classe(c); return `<span class="tag ${k === "Alta" ? "alta" : k === "Media" ? "blu" : ""}">${prima}${prima ? k.toLowerCase() : k}</span>`; };
   const traGiorni = (c) => { const g = c.partenza ? giorni(c.partenza, D.oggi) : -1; return g < 0 ? Infinity : g; }; // partenza assente o passata: non è urgente
-  const alta = (c) => c.contattabile && (c.preventivo
-    ? c.attesa >= P.preventivoGiorni || traGiorni(c) <= P.partenzaGiorni
-    : c.mesi >= P.inattivoMesi || c.stagionale);
-  const perche = (c) => c.preventivo ? `Preventivo senza risposta da ${c.attesa} giorni` : `Non vola da ${c.mesi} mesi`;
+  const urgente = (c) => c.preventivo && c.contattabile && (c.attesa >= U.preventivoGiorni || traGiorni(c) <= U.partenzaGiorni);
+  // Entra in lista chi ha un preventivo in sospeso, chi ha superato la soglia dell'alert e chi è già stato gestito.
+  const inLista = (c) => { const r = scheda(c); return c.preventivo || c.mesi >= soglia(c) || !!r.contatto || r.scartato; };
+  const peso = (c) => ({ Alta: 0, Media: 1 }[classe(c)] ?? 2);
+  const ritardo = (c) => c.preventivo ? c.attesa / U.preventivoGiorni : c.mesi / soglia(c);
+  const perche = (c) => c.preventivo ? `Preventivo senza risposta da ${c.attesa} giorni` : (c.mesi ? `Non vola da ${mesiTesto(c.mesi)}` : "Ha volato nell'ultimo mese");
+  const abitudine = (c) => { const n = voliAnno(c); return n ? `${n} ${n === 1 ? "volo" : "voli"} in un anno` : ""; };
   const dettaglioPerche = (c) => c.preventivo
-    ? (traGiorni(c) <= P.partenzaGiorni ? `Parte tra ${traGiorni(c)} giorni, ${c.tratta}` : c.tratta)
-    : (c.stagionale ? "Di solito viaggia in questo periodo" : c.ultimaTratta ? `Ultima tratta: ${c.ultimaTratta}` : "");
+    ? (traGiorni(c) <= U.partenzaGiorni ? `Parte tra ${traGiorni(c)} giorni, ${c.tratta}` : c.tratta)
+    : [abitudine(c), c.stagionale ? "di solito viaggia in questo periodo" : c.ultimaTratta ? `ultima tratta ${c.ultimaTratta}` : ""].filter(Boolean).join(", ").replace(/^./, (x) => x.toUpperCase());
   const verifica = (r) => piu(r.contatto, stato.finestra);
   const daSeguire = (r) => !!r.contatto && !r.esito && !r.scartato && giorni(D.oggi, r.contatto) >= stato.finestra;
   const nuovoAlert = (r) => !r.contatto && !r.scartato;
@@ -74,11 +88,13 @@
   const ordine = (c) => { const r = scheda(c); return daSeguire(r) ? 0 : nuovoAlert(r) ? 1 : r.esito || r.scartato ? 3 : 2; };
 
   const FILTRI = {
-    "Tutti": () => true,
-    "Clienti inattivi": (c) => !c.preventivo,
+    "Tutti": inLista,
+    "Alert attivi": (c) => !c.preventivo && c.contattabile && inLista(c) && nuovoAlert(scheda(c)),
+    "Clienti inattivi": (c) => !c.preventivo && inLista(c),
     "Preventivi in sospeso": (c) => c.preventivo,
     "Follow-up da fare": (c) => daSeguire(scheda(c)),
-    "Campione": (c) => scheda(c).campione
+    "Campione": (c) => scheda(c).campione && inLista(c),
+    "In osservazione": (c) => !inLista(c)
   };
 
   const firma = (c) => scheda(c).broker === "Da assegnare" ? "[il tuo nome]" : scheda(c).broker;
@@ -94,12 +110,13 @@
 
   /* ---------- Numeri ---------- */
   function numeri() {
-    const pilota = D.contatti.map(scheda).filter((r) => r.campione && !r.scartato);
+    const lista = D.contatti.filter(inLista);
+    const pilota = lista.map(scheda).filter((r) => r.campione && !r.scartato);
     const avviati = pilota.filter((r) => r.contatto);
     const inFinestra = (r) => r.risposta && giorni(r.risposta, r.contatto) <= stato.finestra;
     const utili = avviati.filter((r) => UTILI.includes(r.esito) && inFinestra(r));
     const tempi = avviati.filter((r) => r.minuti).map((r) => +r.minuti);
-    const prev = D.contatti.filter((c) => c.preventivo).map(scheda), inatt = D.contatti.filter((c) => !c.preventivo).map(scheda);
+    const prev = lista.filter((c) => c.preventivo).map(scheda), inatt = lista.filter((c) => !c.preventivo).map(scheda);
     const motivi = { ...D.storicoMotivi };
     prev.forEach((r) => { if (r.esito === "Preventivo non confermato") motivi[r.motivo]++; });
     const mesi = D.storicoFeedback.map((f) => ({ ...f, aree: [...f.aree] }));
@@ -118,6 +135,7 @@
       prevConfermati: prev.filter((r) => r.esito === "Preventivo confermato").length,
       riattivati: inatt.filter((r) => r.esito === "Nuova richiesta").length,
       inattContattati: inatt.filter((r) => r.contatto).length,
+      segnalati: lista.length,
       gestiti: [...prev, ...inatt].filter((r) => !nuovoAlert(r)).length,
       motivi, mesi, n, aree: D.aree.map((_, i) => mesi.reduce((t, m) => t + m.aree[i] * m.n, 0) / (n || 1))
     };
@@ -132,9 +150,11 @@
         ${PILOTA ? `<div class="btns"><button class="btn light" id="aggiungi">Aggiungi contatto</button><button class="btn scuro" id="importa">Importa contatti</button></div>` : `<button class="btn light" id="esporta">Esporta CSV</button>`}</div></section>
       <div class="wrap">
         <div class="strip up" id="conti"></div>
+        <section class="panel stack" id="alert" aria-labelledby="ha"></section>
         <section class="panel" aria-labelledby="hl">
           <div class="phead"><div><h2 id="hl">Contatti prioritari</h2><p class="muted" id="quanti"></p></div>
             <div class="tools"><input type="search" id="cerca" placeholder="Cerca cliente o tratta" aria-label="Cerca cliente o tratta" value="${esc(ui.cerca)}">
+            <select id="fclasse" aria-label="Filtra per priorità"><option value="">Tutte le priorità</option>${[...CLASSI, "Da definire"].map((k) => `<option ${k === ui.classe ? "selected" : ""}>${k}</option>`).join("")}</select>
             <select id="fbroker" aria-label="Filtra per broker"><option value="">Tutti i broker</option>${opzioni(D.brokers, ui.broker)}</select></div></div>
           <div class="chips" role="group" aria-label="Filtri" id="filtri"></div>
           <table class="list"><thead><tr><th scope="col">Cliente</th><th scope="col">Perché è in lista</th><th scope="col">Priorità</th><th scope="col">Stato</th><th scope="col">Broker</th><th scope="col"><span hidden>Apri</span></th></tr></thead><tbody id="righe"></tbody></table>
@@ -144,34 +164,69 @@
       </div>${PIEDE}`;
     if (PILOTA) { $("#aggiungi").onclick = () => PIL.modulo(); $("#importa").onclick = PIL.importa; } else $("#esporta").onclick = apriCsv;
     $("#cerca").oninput = (e) => { ui.cerca = e.target.value; lista(); };
+    $("#fclasse").onchange = (e) => { ui.classe = e.target.value; lista(); };
     $("#fbroker").onchange = (e) => { ui.broker = e.target.value; lista(); };
     aggiorna();
   }
 
   function aggiorna() {
     if (!$("#righe")) return;
-    const tutte = D.contatti.map(scheda);
+    const tutte = D.contatti.filter(inLista).map(scheda);
     const cella = (f, t, n) => `<button class="cell" data-f="${f}"><span>${t}</span><b>${n}</b></button>`;
-    $("#conti").innerHTML = cella("Clienti inattivi", "Clienti inattivi", D.contatti.filter((c) => !c.preventivo).length)
+    $("#conti").innerHTML = cella("Clienti inattivi", "Clienti inattivi", D.contatti.filter(FILTRI["Clienti inattivi"]).length)
       + cella("Preventivi in sospeso", "Preventivi in sospeso", D.contatti.filter((c) => c.preventivo).length)
       + cella("Tutti", "Da valutare", tutte.filter(nuovoAlert).length)
       + cella("Follow-up da fare", "Follow-up da fare", tutte.filter(daSeguire).length);
-    $$("[data-f]").forEach((b) => b.onclick = () => { ui.filtro = b.dataset.f; lista(); $("#hl").scrollIntoView({ block: "start" }); });
-    lista(); test();
+    $$("#conti [data-f]").forEach((b) => b.onclick = () => { ui.filtro = b.dataset.f; ui.classe = $("#fclasse").value = ""; lista(); $("#hl").scrollIntoView({ block: "start" }); });
+    pannelloAlert(); lista(); test();
+  }
+
+  /* ---------- Alert in base alla priorità del cliente ---------- */
+  function pannelloAlert() {
+    const R = stato.regole, aperto = !!$("#alert details[open]");
+    const nuovi = D.contatti.filter(FILTRI["Alert attivi"]);
+    const voli = { Alta: `almeno ${R.alta.voli} voli in un anno`, Media: R.alta.voli - 1 > R.media.voli ? `da ${R.media.voli} a ${R.alta.voli - 1} voli in un anno` : `${R.media.voli} voli in un anno`, Bassa: `meno di ${R.media.voli} voli in un anno` };
+    const senza = nuovi.filter((c) => classe(c) === "Da definire").length;
+    // Solo demo: due clienti a confronto, per mostrare che conta l'abitudine e non solo il tempo passato.
+    const frequente = PILOTA ? null : [...nuovi].sort((a, b) => a.mesi - b.mesi)[0];
+    const raro = frequente && D.contatti.filter(FILTRI["In osservazione"]).sort((a, b) => b.mesi - a.mesi)[0];
+    const confronto = raro && raro.mesi > frequente.mesi ? `<p class="msg">Esempio: ${esc(frequente.nome)} fa ${abitudine(frequente)} e viene segnalato già dopo ${mesiTesto(frequente.mesi)}. ${esc(raro.nome)} ne fa ${voliAnno(raro)}: è fermo da ${mesiTesto(raro.mesi)}, ma per le sue abitudini è ancora presto.</p>` : "";
+    const campo = (id, nome, val, max) => `<div class="field"><label for="${id}">${nome}</label><input type="number" id="${id}" min="1" max="${max}" step="1" inputmode="numeric" value="${val}"></div>`;
+    $("#alert").innerHTML = `<div><h2 id="ha">Alert per il Marketing</h2><p class="muted">Clienti silenti che non volano da troppo tempo rispetto alle loro abitudini</p></div>
+      <div class="strip">${CLASSI.map((k) => `<button class="cell" data-classe="${k}"><span>Priorità ${k.toLowerCase()}</span><b>${nuovi.filter((c) => classe(c) === k).length}</b><small>${voli[k]}</small><small>alert dopo ${mesiTesto(R[k.toLowerCase()].mesi)} senza volare</small></button>`).join("")}</div>
+      ${senza ? `<p class="msg">Clienti senza numero di voli: ${senza}. Aggiungilo dalla loro scheda per calcolare la priorità.</p>` : ""}
+      ${confronto}
+      <details ${aperto ? "open" : ""}><summary>Modifica le regole degli alert</summary><form class="stack regole" id="fr" novalidate>
+        <p class="muted">Valori provvisori, da confermare con Cielo. Si contano i voli nei 12 mesi prima dell'ultimo volo: così anche chi è fermo da un anno mantiene la sua priorità.</p>
+        <div class="cols"><fieldset class="stack"><legend>Priorità alta</legend>${campo("r-av", "Voli in un anno, almeno", R.alta.voli, 365)}${campo("r-am", "Alert dopo quanti mesi", R.alta.mesi, 60)}</fieldset>
+          <fieldset class="stack"><legend>Priorità media</legend>${campo("r-mv", "Voli in un anno, almeno", R.media.voli, 365)}${campo("r-mm", "Alert dopo quanti mesi", R.media.mesi, 60)}</fieldset>
+          <fieldset class="stack"><legend>Priorità bassa</legend><div class="field"><span class="etichetta">Voli in un anno</span><p class="fisso">Tutti gli altri clienti</p></div>${campo("r-bm", "Alert dopo quanti mesi", R.bassa.mesi, 60)}</fieldset></div>
+        <p class="error" role="alert" hidden></p><div class="btns"><button class="btn">Salva regole</button><button type="button" class="btn alt" id="r-base">Torna ai valori iniziali</button></div></form></details>`;
+    $$("[data-classe]").forEach((b) => b.onclick = () => { ui.filtro = "Alert attivi"; ui.classe = $("#fclasse").value = b.dataset.classe; lista(); $("#hl").scrollIntoView({ block: "start" }); });
+    const cambia = (r, msg) => { stato.regole = r; salva(); aggiorna(); toast(msg); };
+    $("#r-base").onclick = () => cambia(structuredClone(D.regole), "Valori iniziali ripristinati");
+    $("#fr").onsubmit = (e) => {
+      e.preventDefault();
+      const [av, am, mv, mm, bm] = ["av", "am", "mv", "mm", "bm"].map((k) => +$("#r-" + k).value);
+      const err = $(".error", e.target), no = (t) => { err.textContent = t; err.hidden = false; };
+      if ([av, am, mv, mm, bm].some((x) => !Number.isInteger(x) || x < 1) || Math.max(av, mv) > 365 || Math.max(am, mm, bm) > 60) return no("Usa numeri interi: voli da 1 a 365, mesi da 1 a 60.");
+      if (av <= mv) return no("Per la priorità alta servono più voli che per la media.");
+      cambia({ alta: { voli: av, mesi: am }, media: { voli: mv, mesi: mm }, bassa: { mesi: bm } }, "Regole salvate");
+    };
   }
 
   function lista() {
     const q = ui.cerca.trim().toLowerCase();
-    const base = D.contatti.filter((c) => (!ui.broker || scheda(c).broker === ui.broker) && [c.nome, c.preventivo ? c.codice + " " + c.tratta : c.ultimaTratta].join(" ").toLowerCase().includes(q));
-    const righe = base.filter(FILTRI[ui.filtro]).sort((a, b) => ordine(a) - ordine(b) || alta(b) - alta(a) || (b.preventivo ? b.attesa / 1.5 : b.mesi) - (a.preventivo ? a.attesa / 1.5 : a.mesi) || a.id - b.id);
+    const base = D.contatti.filter((c) => (!ui.broker || scheda(c).broker === ui.broker) && (!ui.classe || classe(c) === ui.classe) && [c.nome, c.preventivo ? c.codice + " " + c.tratta : c.ultimaTratta].join(" ").toLowerCase().includes(q));
+    const righe = base.filter(FILTRI[ui.filtro]).sort((a, b) => ordine(a) - ordine(b) || peso(a) - peso(b) || ritardo(b) - ritardo(a) || a.id - b.id);
     $("#filtri").innerHTML = Object.keys(FILTRI).map((f) => `<button data-filtro="${f}" aria-pressed="${f === ui.filtro}">${f} (${base.filter(FILTRI[f]).length})</button>`).join("");
     $$("[data-filtro]").forEach((b) => b.onclick = () => { ui.filtro = b.dataset.filtro; lista(); $(`[data-filtro="${ui.filtro}"]`).focus(); });
-    $("#quanti").textContent = `${righe.length} di ${D.contatti.length} contatti, i più urgenti in alto`;
+    $("#quanti").textContent = ui.filtro === "In osservazione" ? `${righe.length} clienti che non hanno ancora superato la soglia dell'alert` : `${righe.length} di ${D.contatti.filter(inLista).length} contatti, i più urgenti in alto`;
     $("#righe").innerHTML = righe.map((c) => { const r = scheda(c); return `<tr>
-      <td><button class="name" data-id="${c.id}">${esc(c.nome)}</button><small>${c.preventivo ? `Preventivo ${esc(c.codice)}` : "Cliente inattivo"}</small></td>
+      <td><button class="name" data-id="${c.id}">${esc(c.nome)}</button><small>${c.preventivo ? `Preventivo ${esc(c.codice)}` : inLista(c) ? "Cliente inattivo" : "Cliente attivo"}</small></td>
       <td>${perche(c)}<small>${esc(dettaglioPerche(c))}</small></td>
-      <td>${c.contattabile ? `<span class="tag ${alta(c) ? "alta" : ""}">${alta(c) ? "Alta" : "Media"}</span>` : `<span class="tag">Bloccato</span>`}</td>
-      <td>${tagStato(r)}${r.contatto && !r.esito && !daSeguire(r) ? `<small>Verifica dal ${breve(verifica(r))}</small>` : ""}</td>
+      <td>${tagClasse(c)}</td>
+      <td>${c.contattabile || r.scartato ? inLista(c) ? tagStato(r) : `<span class="tag">Nessun alert</span><small>Parte dopo ${mesiTesto(soglia(c))}</small>` : `<span class="tag">Bloccato</span>`}${r.contatto && !r.esito && !daSeguire(r) ? `<small>Verifica dal ${breve(verifica(r))}</small>` : ""}</td>
       <td>${esc(r.broker)}</td><td><button class="open" data-id="${c.id}" aria-label="Apri scheda ${esc(c.nome)}">Apri scheda</button></td></tr>`; }).join("");
     $("#vuoto").hidden = !!righe.length;
     $("#vuoto").textContent = D.contatti.length ? "Nessun contatto corrisponde ai filtri." : "La lista è vuota. Aggiungi un contatto o importa un file per cominciare.";
@@ -193,7 +248,9 @@
       ${esempio ? `<p class="msg">Stai vedendo un esempio con esiti inventati, non risultati veri.</p>` : ""}
       <div class="btns">${PILOTA ? "" : `<button class="btn alt" id="esempio">${esempio ? "Togli l'esempio" : "Carica un esempio"}</button>`}<button class="btn alt" id="csv2">Esporta CSV</button></div>
       <details><summary>Come si calcolano priorità e KPI</summary>
-        <p>Priorità alta: preventivi senza risposta da almeno ${P.preventivoGiorni} giorni o con partenza entro ${P.partenzaGiorni}; clienti che non volano da almeno ${P.inattivoMesi} mesi o che di solito viaggiano in questo periodo. Prima vengono i follow-up scaduti, poi i contatti da valutare.</p>
+        <p>Clienti silenti: la priorità dipende dai voli fatti nei 12 mesi prima dell'ultimo volo e decide dopo quanti mesi senza volare parte l'alert. Le regole si modificano nel riquadro degli alert.</p>
+        <p>Preventivi in sospeso: priorità alta se sono senza risposta da almeno ${U.preventivoGiorni} giorni o se la partenza è entro ${U.partenzaGiorni}, altrimenti media.</p>
+        <p>In lista vengono prima i follow-up scaduti, poi i contatti da valutare. A parità di priorità è più in alto chi ha superato di più la propria soglia.</p>
         <p>Risposte utili: preventivi confermati, nuove richieste, modifiche al volo e feedback utili arrivati nella finestra, divisi per i ricontatti avviati. Il valore è provvisorio finché ci sono contatti in attesa.</p></details>`;
     $("#finestra").onchange = (e) => { stato.finestra = +e.target.value; salva(); aggiorna(); $("#finestra").focus(); };
     $("#csv2").onclick = apriCsv;
@@ -253,9 +310,9 @@
         <details><summary>Rivedi l'email</summary><div class="stack" style="margin-top:14px">${email}<div class="btns"><button class="btn alt" id="copia">Copia email</button></div></div></details>`;
     }
     mostra(`${testata(c.nome, perche(c))}<div class="dbody"><aside class="side">
-        <div class="btns"><span class="tag ${alta(c) ? "alta" : ""}">${c.contattabile ? `Priorità ${alta(c) ? "alta" : "media"}` : "Bloccato"}</span>${tagStato(r)}</div>
+        <div class="btns">${tagClasse(c, "Priorità ")}${c.contattabile ? inLista(c) ? tagStato(r) : `<span class="tag">Nessun alert</span>` : `<span class="tag">Bloccato</span>`}</div>
         <dl>${c.preventivo ? voce(`Preventivo ${esc(c.codice)}`, `${c.importo ? `${euro(c.importo)}, ` : ""}inviato il ${data(c.inviato)}`) + voce("Volo richiesto", [esc(c.tratta), c.partenza && data(c.partenza), c.passeggeri && `${c.passeggeri} passeggeri`].filter(Boolean).join(", ")) : c.stagionale ? voce("Abitudini", "Di solito viaggia in questo periodo") : ""}
-          ${c.ultimoVolo ? voce("Ultimo volo", `${c.ultimaTratta ? `${esc(c.ultimaTratta)}, ` : ""}${data(c.ultimoVolo)}`) : ""}${c.voli ? voce("Voli fatti con Cielo", c.voli) : ""}${c.email ? voce("Email", esc(c.email)) : ""}</dl>
+          ${c.ultimoVolo ? voce("Ultimo volo", `${c.ultimaTratta ? `${esc(c.ultimaTratta)}, ` : ""}${data(c.ultimoVolo)}`) : ""}${c.preventivo ? "" : (voliAnno(c) ? voce("Voli nei 12 mesi prima dell'ultimo volo", voliAnno(c)) : "") + voce("Alert", `Dopo ${mesiTesto(soglia(c))} senza volare`)}${c.voli ? voce("Voli totali con Cielo", c.voli) : ""}${c.email ? voce("Email", esc(c.email)) : ""}</dl>
         ${PILOTA ? `<div class="btns"><button class="btn alt" id="modifica">Modifica contatto</button></div>` : ""}
         <div class="field"><label for="sbroker">Broker assegnato</label><select id="sbroker">${opzioni(D.brokers, r.broker)}</select></div>
         <label class="check"><input type="checkbox" id="campione" ${r.campione ? "checked" : ""}> Includi nel campione</label>
@@ -315,10 +372,10 @@
 
   /* ---------- CSV ---------- */
   function apriCsv() {
-    const righe = [["ID", "Cliente", "Segmento", "Broker", "Primo ricontatto", "Verifica dal", "Stato", "Risposta", "Motivo", "Minuti", "Finestra (giorni)", "Risposta utile nella finestra", "Note", "Origine"]];
-    D.contatti.filter((c) => scheda(c).campione).forEach((c) => {
+    const righe = [["ID", "Cliente", "Segmento", "Priorità", "Broker", "Primo ricontatto", "Verifica dal", "Stato", "Risposta", "Motivo", "Minuti", "Finestra (giorni)", "Risposta utile nella finestra", "Note", "Origine"]];
+    D.contatti.filter(FILTRI.Campione).forEach((c) => {
       const r = scheda(c);
-      righe.push([c.id, c.nome, c.preventivo ? "Preventivo in sospeso" : "Cliente inattivo", r.broker, r.contatto, r.contatto ? verifica(r) : "", nomeStato(r), r.risposta, r.motivo, r.minuti, stato.finestra,
+      righe.push([c.id, c.nome, c.preventivo ? "Preventivo in sospeso" : "Cliente inattivo", classe(c), r.broker, r.contatto, r.contatto ? verifica(r) : "", nomeStato(r), r.risposta, r.motivo, r.minuti, stato.finestra,
         UTILI.includes(r.esito) && giorni(r.risposta, r.contatto) <= stato.finestra ? "Sì" : "No", r.note, r.esempio ? "Esempio inventato" : PILOTA ? "Pilota" : "Inserito nella demo"]);
     });
     const csv = righe.map((x) => x.map(cellaCsv).join(";")).join("\r\n");
@@ -365,7 +422,7 @@
       <div class="strip" role="group" aria-label="I quattro KPI">
         ${cella("Preventivi recuperati", perc(n.prevConfermati, n.prevContattati), `${n.prevConfermati} su ${n.prevContattati} ricontattati`, "Obiettivo da fissare con Cielo")}
         ${cella("Clienti riattivati", n.riattivati, `su ${n.inattContattati} ricontattati`, "Ipotesi: almeno 2")}
-        ${cella("Adozione dei broker", perc(n.gestiti, D.contatti.length), `${n.gestiti} segnalazioni gestite su ${D.contatti.length}`, "Ipotesi: almeno 70%")}
+        ${cella("Adozione dei broker", perc(n.gestiti, n.segnalati), `${n.gestiti} segnalazioni gestite su ${n.segnalati}`, "Ipotesi: almeno 70%")}
         ${cella("Azioni decise", stato.azioni.length, "a partire dai grafici", "Ipotesi: almeno 2")}</div>
       <div class="grid">
         <section class="panel"><div><h2>Perché non confermano</h2><p class="muted small">${PILOTA ? "Dagli esiti registrati nel Radar" : "Storico simulato più gli esiti registrati nel Radar"}</p></div>${torta(n.motivi)}</section>
@@ -413,7 +470,7 @@
     const r = (a, b, c) => `<tr><th scope="row">${a}</th><td>${b}</td><td class="muted">${c}</td></tr>`;
     app.innerHTML = `<div class="wrap"><div class="plain"><h1>Cosa funziona e cosa è simulato</h1><p>La demo serve a provare il processo, non a gestire clienti veri.</p></div>
       <section class="panel"><table class="info"><thead><tr><th scope="col">Parte</th><th scope="col">Funziona nella demo</th><th scope="col">Simulato o escluso</th></tr></thead><tbody>
-        ${r("Lista del Radar", "Priorità, filtri, ricerca e follow-up sono calcolati davvero.", "I 25 contatti sono inventati e non c'è collegamento al CRM.")}
+        ${r("Lista e alert", "Priorità dei clienti, alert, filtri e follow-up sono calcolati davvero.", "I contatti sono inventati e non c'è collegamento al CRM. L'alert compare qui, non arriva via email.")}
         ${r("Email", "Il broker modifica e copia il testo.", "La bozza parte da un modello fisso. L'invio è manuale.")}
         ${r("Consenso", "Chi non vuole proposte è bloccato.", "È un dato di prova, non una gestione GDPR completa.")}
         ${r("Andamento dei ricontatti", "I KPI si aggiornano con gli esiti e si esportano in CSV.", "Ogni valore viene dalla demo, non da un test con clienti veri.")}

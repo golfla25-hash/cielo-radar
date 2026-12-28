@@ -14,20 +14,26 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
   };
 
-  const nomi = ["Aster Studio", "Vela Partners", "Nordline Group", "Orbite Design", "Lario Consulting", "Selva Events", "Aria Capital", "Riva Collection", "Alta Motori", "Linea Verde", "Mareli Studio", "Borea Hospitality", "Estro Media", "Solea Travel", "Cobalto Works", "Nexa Advisory", "Alba Touring", "Meridiana Studio", "Levante Office", "Folium Design", "Quarzo Group", "Atlantide Events", "Velario Lab", "Onda Partners", "Aurea Retail"];
+  const nomi = ["Aster Studio", "Vela Partners", "Nordline Group", "Orbite Design", "Lario Consulting", "Selva Events", "Aria Capital", "Riva Collection", "Alta Motori", "Linea Verde", "Mareli Studio", "Borea Hospitality", "Estro Media", "Solea Travel", "Cobalto Works", "Nexa Advisory", "Alba Touring", "Meridiana Studio", "Levante Office", "Folium Design", "Quarzo Group", "Atlantide Events", "Velario Lab", "Onda Partners", "Aurea Retail", "Monte Sereno", "Faro Digital", "Ulivo Capital"];
   const tratte = ["Milano Linate – Nizza", "Bologna – Parigi Le Bourget", "Roma Ciampino – Ginevra", "Verona – Ibiza", "Firenze – Olbia", "Venezia – Londra Luton", "Torino – Barcellona"];
 
-  // I primi 15 sono clienti inattivi (12–24 mesi), gli altri 10 hanno un preventivo in sospeso (3–26 giorni).
+  // Clienti senza preventivo: [voli nei 12 mesi prima dell'ultimo volo, mesi senza volare].
+  // I primi 15 hanno superato la soglia dell'alert, gli ultimi 3 (dal numero 26) non ancora.
+  const abitudini = { 0: [7, 2], 1: [4, 5], 2: [9, 3], 3: [1, 14], 4: [5, 3], 5: [6, 1], 6: [3, 7], 7: [3, 8], 8: [2, 12], 9: [8, 4], 10: [4, 4], 11: [1, 19], 12: [2, 16], 13: [5, 6], 14: [6, 2], 25: [7, 0], 26: [4, 2], 27: [2, 9] };
+  // Dal 16 al 25 ci sono i preventivi in sospeso (3–26 giorni).
   const contatti = nomi.map((nome, i) => {
-    const preventivo = i >= 15, mesi = 12 + (i * 5) % 13, attesa = 3 + (i * 7) % 24;
+    const preventivo = !abitudini[i], [voliAnno, mesi] = abitudini[i] || [1 + (i * 3) % 8, 0], attesa = 3 + (i * 7) % 24;
+    const fermo = Math.ceil(mesi * 30.5) + 5, voli = voliAnno + (i * 3) % 11;
     return {
       id: i + 1, nome, preventivo, attesa, mesi,
-      stagionale: !preventivo && i % 6 === 2,
+      stagionale: i < 15 && i % 6 === 2,
       // Un cliente ha chiesto di non ricevere proposte: il Radar blocca il ricontatto.
       contattabile: i !== 12,
       ultimaTratta: tratte[(i + 2) % 7],
-      ultimoVolo: giorno(preventivo ? -(40 + (i * 23) % 260) : -(Math.ceil(mesi * 30.5) + 4)),
-      voli: 2 + (i * 3) % 11,
+      ultimoVolo: giorno(preventivo ? -(40 + (i * 23) % 260) : -fermo),
+      voli,
+      // Date di tutti i voli, dal più recente: da qui l'app calcola la priorità. In futuro arriveranno dal CRM.
+      storico: preventivo ? null : Array.from({ length: voli }, (_, k) => giorno(-fermo - (k < voliAnno ? Math.round(k * 350 / voliAnno) : 380 + (k - voliAnno) * 45))),
       codice: "CA-" + (1001 + i),
       tratta: tratte[i % 7],
       inviato: giorno(-attesa),
@@ -44,8 +50,12 @@
     brokers: ["Broker 1", "Broker 2"],
     finestre: [3, 5, 7, 10, 14], finestra: 7,
 
-    // Quando un contatto ha priorità alta
-    priorita: { preventivoGiorni: 14, partenzaGiorni: 14, inattivoMesi: 18 },
+    // Priorità del cliente in base ai voli in un anno, e mesi senza volare dopo cui parte l'alert.
+    // Valori iniziali PROVVISORI, da confermare con Cielo: si cambiano anche dalla pagina.
+    regole: { alta: { voli: 6, mesi: 1 }, media: { voli: 3, mesi: 3 }, bassa: { mesi: 12 } },
+
+    // Quando un preventivo in sospeso ha priorità alta
+    urgenza: { preventivoGiorni: 14, partenzaGiorni: 14 },
 
     motivi: ["Prezzo", "Disponibilità aereo", "Tempistiche", "Altro operatore", "Esigenza annullata", "Altro"],
     aree: ["Puntualità", "Comfort", "Catering", "Assistenza"],

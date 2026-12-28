@@ -21,7 +21,8 @@ Scarica il progetto e apri `index.html` con un doppio clic. Non serve installare
 
 | Sezione | Cosa fa |
 |---|---|
-| Radar | 15 clienti inattivi e 10 preventivi in sospeso in ordine di priorità, con filtri, ricerca e motivo della segnalazione |
+| Alert | I clienti silenti sono divisi in priorità alta, media e bassa in base ai voli in un anno, calcolati dallo storico. I preventivi hanno regole proprie. L'alert parte dopo 1, 3 o 12 mesi senza volare. Valori provvisori, modificabili dalla pagina |
+| Radar | 15 clienti inattivi e 10 preventivi in sospeso, i più urgenti in alto, con filtri, ricerca e motivo della segnalazione. "In osservazione" mostra chi non ha ancora superato la soglia |
 | Scheda cliente | Ultimo volo, preventivo, broker, storico, bozza email da modificare e copiare, registrazione dell'esito |
 | Andamento dei ricontatti | Campione di 18 contatti, finestra di osservazione configurabile (7 giorni), KPI ed esportazione CSV |
 | Feedback e motivi | I 4 KPI, i motivi di mancata conferma, la soddisfazione post-volo e le azioni decise |
@@ -31,7 +32,8 @@ Nella demo "Carica un esempio" riempie l'andamento con esiti inventati, utili pe
 
 ## Modificare
 
-- `data.js`: contatti, soglie di priorità, motivi, storico simulato, esempio
+- Collegamento al CRM: non c'è ancora. Basterà fornire per ogni cliente le date dei voli (`storico`), la priorità si calcola da sola
+- `data.js`: contatti, regole iniziali degli alert, motivi, storico simulato, esempio
 - `app.js`: regole e schermate, comuni alle due versioni
 - `pilota.js`: accesso, lista condivisa e importazione dei contatti
 - `style.css`: colori e layout

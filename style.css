@@ -92,7 +92,7 @@ td small, th small { display: block; color: var(--ink2); font-size: .875rem; }
 
 details summary { cursor: pointer; font-weight: 600; font-size: .9375rem; color: var(--blue-d); }
 details p { margin-top: 10px; max-width: 75ch; }
-#test .strip, .kpis .strip { box-shadow: none; border: 1px solid var(--line); }
+#test .strip, #alert .strip { box-shadow: none; border: 1px solid var(--line); }
 .inline { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: .9375rem; }
 .inline select { width: auto; }
 
@@ -132,6 +132,11 @@ fieldset { border: 0; } legend { padding: 0; margin-bottom: 8px; }
 .rate { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .rate legend { float: left; margin: 0; flex: 1; }
 .rate .choices { flex-wrap: nowrap; } .rate .choices span { width: 44px; text-align: center; padding: 9px 0; }
+
+/* Regole degli alert */
+.regole { margin-top: 14px; }
+.regole legend { font-size: 1.0625rem; font-weight: 700; } .regole .field label, .etichetta { font-weight: 500; font-size: .9375rem; }
+.etichetta { line-height: inherit; } .regole p.fisso { margin: 0; height: 44px; display: flex; align-items: center; }
 
 /* Versione pilota */
 .versioni { display: flex; padding: 3px; border: 1px solid var(--sky); border-radius: 10px; }

@@ -17,7 +17,8 @@
     ["consenso", "Consenso", ["consenso", "ricontattoconsentito"]],
     ["ultimoVolo", "Data ultimo volo", ["dataultimovolo", "ultimovolo"]],
     ["ultimaTratta", "Ultima tratta", ["ultimatratta"]],
-    ["voli", "Voli fatti", ["volifatti", "voli", "numerovoli"]],
+    ["voliAnno", "Voli in un anno", ["voliinunanno", "voliannui", "voliallanno", "volianno"]],
+    ["voli", "Voli totali", ["volitotali", "volifatti", "voli", "numerovoli"]],
     ["codice", "Codice preventivo", ["codicepreventivo", "preventivo", "codice"]],
     ["inviato", "Preventivo inviato il", ["preventivoinviatoil", "datapreventivo", "inviatoil"]],
     ["tratta", "Tratta richiesta", ["trattarichiesta", "tratta"]],
@@ -57,7 +58,7 @@
       nome: testo(x.nome, 120), preventivo, email: testo(x.email, 160), broker: testo(x.broker, 60) || LIBERO,
       contattabile: x.consenso === true || ["si", "s", "yes", "true", "1", "x"].includes(semplice(x.consenso || "")),
       stagionale: x.stagionale === true,
-      ultimoVolo: data("ultimoVolo", "Data ultimo volo"), ultimaTratta: testo(x.ultimaTratta, 120), voli: num("voli", "Numero di voli"),
+      ultimoVolo: data("ultimoVolo", "Data ultimo volo"), ultimaTratta: testo(x.ultimaTratta, 120), voliAnno: num("voliAnno", "Numero di voli in un anno"), voli: num("voli", "Numero di voli"),
       codice: testo(x.codice, 40), inviato: data("inviato", "Data del preventivo"), tratta: testo(x.tratta, 120),
       partenza: data("partenza", "Data di partenza"), passeggeri: num("passeggeri", "Numero di passeggeri"), importo: num("importo", "Importo")
     };
@@ -123,6 +124,11 @@
     minuti: String(leggiNumero(r.minuti) || ""), motivo: uno(r.motivo, D.motivi), note: String(r.note || "").slice(0, 600), oggetto: String(r.oggetto || "").slice(0, 300), testo: String(r.testo || "").slice(0, 6000),
     scartato: r.scartato === true, esempio: false, storia: (Array.isArray(r.storia) ? r.storia : []).slice(0, 100).map((e) => ({ quando: gg(e.quando) || D.oggi, cosa: testo(e.cosa, 200) }))
   });
+  function pulisciRegole(r) {
+    const ok = (v, max) => Number.isInteger(v) && v >= 1 && v <= max;
+    return r && r.alta && r.media && r.bassa && ok(r.alta.voli, 365) && ok(r.media.voli, 365) && r.alta.voli > r.media.voli && [r.alta, r.media, r.bassa].every((x) => ok(x.mesi, 60))
+      ? { alta: { voli: r.alta.voli, mesi: r.alta.mesi }, media: { voli: r.media.voli, mesi: r.media.mesi }, bassa: { mesi: r.bassa.mesi } } : structuredClone(D.regole);
+  }
   const voto = (v) => Math.min(5, Math.max(1, Math.round(+v) || 1));
   const pulisciFeedback = (f) => ({ volo: testo(f.volo, 160), data: gg(f.data) || D.oggi, voto: voto(f.voto), aree: D.aree.map((_, i) => voto((f.aree || [])[i])), commento: String(f.commento || "").slice(0, 400) });
   const pulisciAzione = (a) => ({ testo: testo(a.testo, 160), da: uno(a.da, ["Motivi", "Feedback"]) || "Motivi", data: gg(a.data) || D.oggi });
@@ -189,13 +195,14 @@
         <div class="field"><label for="c-broker">Broker assegnato</label><input type="text" id="c-broker" list="lbroker" maxlength="60" value="${esc(broker === LIBERO ? "" : broker)}"><datalist id="lbroker">${D.brokers.filter((b) => b !== LIBERO).map((b) => `<option value="${esc(b)}">`).join("")}</datalist></div>
         <div id="gprev" class="stack"><div class="cols">${campo("codice", "Codice preventivo", c.codice, 'type="text" maxlength="40"')}${campo("inviato", "Inviato il", c.inviato, oggi)}${campo("importo", "Importo in euro", c.importo, n)}</div>
           <div class="cols">${campo("tratta", "Tratta richiesta", c.tratta)}${campo("partenza", "Data partenza", c.partenza, 'type="date"')}${campo("passeggeri", "Passeggeri", c.passeggeri, n)}</div></div>
-        <div class="cols">${campo("ultimoVolo", "Data ultimo volo", c.ultimoVolo, oggi)}${campo("ultimaTratta", "Ultima tratta", c.ultimaTratta)}${campo("voli", "Voli fatti con Cielo", c.voli, n)}</div>
+        <div class="cols">${campo("ultimoVolo", "Data ultimo volo", c.ultimoVolo, oggi)}${campo("ultimaTratta", "Ultima tratta", c.ultimaTratta)}${campo("voli", "Voli totali (facoltativo)", c.voli, n)}</div>
+        <div class="field" id="gvoli"><label for="c-voliAnno">Voli nei 12 mesi prima dell'ultimo volo, compreso l'ultimo</label><input id="c-voliAnno" value="${esc(c.voliAnno || "")}" ${n} aria-describedby="aiutovoli"><p class="small muted" id="aiutovoli">Serve a calcolare la priorità del cliente e quando parte l'alert.</p></div>
         <label class="check" id="gstag"><input type="checkbox" id="c-stagionale" ${c.stagionale ? "checked" : ""}> Di solito viaggia in questo periodo</label>
         <label class="check"><input type="checkbox" id="c-consenso" ${c.contattabile ? "checked" : ""}> Il cliente ha dato il consenso a essere ricontattato</label>
         <p class="error" role="alert" hidden></p>
         <div class="btns"><button class="btn">${id ? "Salva modifiche" : "Aggiungi contatto"}</button>${id ? `<button type="button" class="btn alt" id="elimina">Elimina contatto</button>` : ""}</div></form></div>`, true);
       const f = $("#fc"), prev = () => $("input[name=tipo]:checked", f).value.startsWith("Prev");
-      const mostraCampi = () => { $("#gprev").hidden = !prev(); $("#gstag").hidden = prev(); $(".error", f).hidden = true; };
+      const mostraCampi = () => { $("#gprev").hidden = !prev(); $("#gstag").hidden = $("#gvoli").hidden = prev(); $(".error", f).hidden = true; };
       mostraCampi(); f.onchange = mostraCampi;
       f.onsubmit = async (e) => {
         e.preventDefault();
@@ -231,7 +238,7 @@
         <div class="field"><label for="file">File CSV</label><input type="file" id="file" accept=".csv,.txt,text/csv"></div>
         <div class="field"><label for="incolla">Oppure incolla le righe</label><textarea id="incolla"></textarea></div>
         <div id="esitoimp" class="stack" role="status"></div>
-        <details><summary>Come compilare le colonne</summary><p>Tipo: "Inattivo" oppure "Preventivo". Per gli inattivi serve la data dell'ultimo volo, per i preventivi servono la data di invio e la tratta richiesta. Le date vanno scritte come 28/12/2026.</p><p>Consenso: scrivi "Sì" solo se il cliente ha accettato di essere ricontattato. Se manca, il contatto entra in lista ma resta bloccato.</p></details></div></div>`, true);
+        <details><summary>Come compilare le colonne</summary><p>Tipo: "Inattivo" oppure "Preventivo". Per gli inattivi serve la data dell'ultimo volo, per i preventivi servono la data di invio e la tratta richiesta. Le date vanno scritte come 28/12/2026.</p><p>Voli in un anno: i voli fatti nei 12 mesi prima dell'ultimo volo, compreso l'ultimo. Decide la priorità del cliente e quando parte l'alert.</p><p>Consenso: scrivi "Sì" solo se il cliente ha accettato di essere ricontattato. Se manca, il contatto entra in lista ma resta bloccato.</p></details></div></div>`, true);
       $("#modello").onclick = () => scaricaFile("modello-contatti-cielo.csv", "\ufeff" + COLONNE.map((c) => c[1]).join(";") + "\r\n", "text/csv;charset=utf-8");
       const leggi = (t) => {
         const box = $("#esitoimp");
@@ -262,10 +269,11 @@
     /* ---------- Lista condivisa ---------- */
     // Per ogni contatto si ricorda l'ultima versione vista: se nel frattempo un collega l'ha cambiata, il database rifiuta la modifica.
     const viste = new Map(), inviati = new WeakSet();
-    let finestraVista = D.finestra, timer = 0, invio = null, fallito = false, abilitato = false;
+    const regolazioni = () => JSON.stringify({ finestra: A.stato.finestra, regole: A.stato.regole });
+    let regolazioniViste = JSON.stringify({ finestra: D.finestra, regole: D.regole }), timer = 0, invio = null, fallito = false, abilitato = false;
     const foto = (c) => { const { id, ...dati } = c; return JSON.stringify({ dati, scheda: A.stato.schede[id] }); };
     const cambiati = () => A.stato.contatti.filter((c) => viste.has(c.id) && viste.get(c.id).foto !== foto(c));
-    const sospesi = () => cambiati().length > 0 || A.stato.finestra !== finestraVista || [...A.stato.feedback, ...A.stato.azioni].some((x) => !inviati.has(x));
+    const sospesi = () => cambiati().length > 0 || regolazioni() !== regolazioniViste || [...A.stato.feedback, ...A.stato.azioni].some((x) => !inviati.has(x));
     const segnale = (t) => { const s = $("#salvataggio"); s.textContent = t; s.classList.toggle("avviso", t.startsWith("Modifiche")); };
     function togli(id) { A.stato.contatti = A.stato.contatti.filter((c) => c.id !== id); delete A.stato.schede[id]; viste.delete(id); }
     function accogli(riga) {
@@ -300,7 +308,7 @@
               if (dlg.open && dlg.dataset.id === String(c.id)) { if (altra) A.apri(c.id); else dlg.close(); }
               toast(altra ? `Un collega ha appena modificato ${c.nome}. Ora vedi la sua versione: ripeti la tua modifica.` : `Un collega ha eliminato ${c.nome}.`);
             }
-            if (A.stato.finestra !== finestraVista) { const n = A.stato.finestra; await api("/rest/v1/impostazioni?id=eq.1", "PATCH", { finestra: n }); finestraVista = n; }
+            if (regolazioni() !== regolazioniViste) { const n = regolazioni(); await api("/rest/v1/impostazioni?id=eq.1", "PATCH", JSON.parse(n)); regolazioniViste = n; }
             for (const [t, voci] of [["feedback", A.stato.feedback], ["azioni", [...A.stato.azioni].reverse()]])
               for (const x of voci) if (!inviati.has(x)) { await api("/rest/v1/" + t, "POST", { dati: x }); inviati.add(x); }
           }
@@ -320,14 +328,15 @@
       if (!abilitato || sospesi() || invio) return false; // nel frattempo l'utente ha modificato qualcosa: vince il salvataggio
       const prima = JSON.stringify(A.stato), s = A.vuoto();
       A.sostituisci(s); viste.clear();
-      s.finestra = finestraVista = D.finestre.includes(imp[0].finestra) ? imp[0].finestra : D.finestra;
+      s.finestra = D.finestre.includes(imp[0].finestra) ? imp[0].finestra : D.finestra; s.regole = pulisciRegole(imp[0].regole); regolazioniViste = regolazioni();
       contatti.forEach(accogli);
       s.feedback = feedback.map((r) => pulisciFeedback(r.dati)); s.azioni = azioni.map((r) => pulisciAzione(r.dati)).reverse();
       [...s.feedback, ...s.azioni].forEach((x) => inviati.add(x));
       allinea();
       return prima !== JSON.stringify(A.stato);
     }
-    const occupato = () => dlg.open || document.hidden || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+    const regoleInCorso = () => [...document.querySelectorAll("#fr input")].some((i) => i.value !== i.defaultValue);
+    const occupato = () => dlg.open || regoleInCorso() || document.hidden || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
     async function aggiorna() {
       if (!sessione || !abilitato || occupato() || sospesi() || invio) return;
       if (D.giorno(0) !== D.oggi) { location.reload(); return; }
@@ -400,7 +409,7 @@
         if (sospesi()) await spingi();
         if (sospesi()) return;
         try { await api("/auth/v1/logout?scope=local", "POST"); } catch (x) { /* la sessione locale si chiude comunque */ }
-        ricorda(null); abilitato = false; A.sostituisci(A.vuoto()); viste.clear(); finestraVista = A.stato.finestra; vistaAccesso();
+        ricorda(null); abilitato = false; A.sostituisci(A.vuoto()); viste.clear(); regolazioniViste = regolazioni(); vistaAccesso();
       };
     }
 
