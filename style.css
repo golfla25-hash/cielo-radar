@@ -3,6 +3,7 @@
   --navy: #03253d; --blue: #3d87c8; --blue-d: #1f64a3; --sky: #8bb7de; --pale: #dfeaf5;
   --bg: #f0ede6; --card: #fff; --line: #dfdbd1; --edge: #8794a3; --ink: #03253d; --ink2: #566178;
   --red: #a51616;
+  --f1: #176d60; --f2: #37a16e; --f3: #c9e9dc; --m1: #15478d; --m2: #4d8ef1; --m3: #91bdfa; --m4: #c1d9f9; --m5: #dce4ee; /* anelli di Feedback e motivi */
   --s1: #3d87c8; --s2: #03253d; --s3: #8bb7de; --s4: #1f64a3; --s5: #c3d7ea; --s6: #64798d;
 }
 * { box-sizing: border-box; min-width: 0; }
@@ -152,7 +153,10 @@ input[type=file] { padding: 8px; }
 .schede :focus-visible { outline-offset: -3px; }
 #voce { display: flex; align-items: center; justify-content: space-between; gap: 20px 32px; flex-wrap: wrap; }
 #voce dl { grid-auto-flow: column; gap: 32px; } #voce dd { font-size: 1.0625rem; }
+.voci { display: grid; gap: 12px; } .voci .hbar { grid-template-columns: 1fr auto; gap: 5px 12px; } .voci .track { grid-column: 1 / -1; height: 8px; background: #e9f2ed; } .voci .track i { background: linear-gradient(90deg, var(--f1), var(--f2)); }
 .motivi { display: grid; gap: 2px; }
+#commerciali { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.grid details.panel { display: block; } details.panel dl { margin-top: 16px; }
 .motivi button { display: grid; grid-template-columns: 11px 1fr auto 44px; gap: 10px; align-items: center; background: none; border: 0; border-radius: 8px; padding: 8px; text-align: left; font-size: .9375rem; cursor: pointer; }
 .motivi button:hover { background: #eef4fa; } .motivi b, .motivi small { text-align: right; } .motivi small { color: var(--ink2); font-size: .875rem; }
 .motivi .sw { margin: 0; }

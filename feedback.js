@@ -44,7 +44,7 @@ window.CIELO_FEEDBACK = (A) => {
     let da = 0;
     const archi = parti.map(([n, colore, tip]) => {
       if (!n) return "";
-      const l = (n / tot) * C, el = `<circle cx="100" cy="100" r="70" fill="none" stroke="${colore}" stroke-width="30" stroke-dasharray="${Math.max(l - 2, 1)} ${C}" stroke-dashoffset="${-da}" transform="rotate(-90 100 100)" ${tip ? `data-tip="${esc(tip)}"` : ""}/>`;
+      const l = (n / tot) * C, el = `<circle cx="100" cy="100" r="70" fill="none" stroke="${colore}" stroke-width="22" stroke-dasharray="${Math.max(l - 2, 1)} ${C}" stroke-dashoffset="${-da}" transform="rotate(-90 100 100)" ${tip ? `data-tip="${esc(tip)}"` : ""}/>`;
       da += l; return el;
     }).join("");
     return `<svg viewBox="0 0 200 200" role="img" aria-label="${esc(nome)}">${archi}<text x="100" y="103" text-anchor="middle" font-size="34" font-weight="700" fill="var(--ink)">${centro}</text><text x="100" y="123" text-anchor="middle" font-size="13" fill="var(--ink2)">${sotto}</text></svg>`;
@@ -92,13 +92,13 @@ window.CIELO_FEEDBACK = (A) => {
     const tasso = (x) => (x.prev.length ? (100 * x.recuperati) / x.prev.length : null);
     const cella = (t, v, d) => `<div><span>${t}</span><b>${v}</b><small>${d}</small></div>`;
     app.innerHTML = `<div class="wrap"><div class="plain phead" style="margin-bottom:24px"><div><h1>Feedback e motivi</h1><p>Come è andato il volo e perché un preventivo non è stato confermato. Le risposte restano in azienda e guidano l'offerta successiva.</p></div>
-        <div class="btns"><select id="periodo" aria-label="Periodo" style="width:auto">${PERIODI.map(([v, t]) => `<option value="${v}" ${v === ui.periodo ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <div class="btns"><label class="inline">Periodo <select id="periodo" style="width:auto">${PERIODI.map(([v, t]) => `<option value="${v}" ${v === ui.periodo ? "selected" : ""}>${t}</option>`).join("")}</select></label>
           <button class="btn alt" id="fcsv">Esporta CSV</button><button class="btn" id="questionario">Registra feedback</button></div></div>
       <div class="strip" role="group" aria-label="Numeri del periodo">
         ${cella("Feedback post-volo", s.voli.length, diff(s.voli.length, p.voli.length))}
         ${cella("Preventivi non confermati", s.prev.length, diff(s.prev.length, p.prev.length))}
         ${cella("Soddisfazione media", s.voto == null ? "–" : `${dec(s.voto)} / 10`, diff(s.voto, p.voto, "", 1))}
-        ${cella("Tasso di riconversione", perc(s.recuperati, s.prev.length), diff(tasso(s), tasso(p), " punti"))}</div>
+        ${cella("Tasso di riconversione", perc(s.recuperati, s.prev.length), diff(tasso(s), tasso(p), " punti", 1))}</div>
       <div class="schede" role="group" aria-label="Viste">${SCHEDE.map(([k, t]) => `<button data-scheda="${k}" ${k === ui.scheda ? `aria-current="true"` : ""}>${t}</button>`).join("")}</div>
       <div id="contenuto"></div></div>${A.PIEDE}`;
     $$("[data-scheda]").forEach((b) => b.onclick = () => { apriScheda(b.dataset.scheda); $(`[data-scheda="${ui.scheda}"]`).focus({ preventScroll: true }); });
@@ -113,15 +113,20 @@ window.CIELO_FEEDBACK = (A) => {
     const v = s.voto || 0, vuoto = (t) => `<p class="muted">${t}</p>`;
     $("#contenuto").innerHTML = `<div class="grid">
       <section class="panel"><div><h2>Feedback post-volo</h2><p class="muted small">Soddisfazione e voti per voce, da 1 a 10</p></div>
-        ${!s.voli.length ? vuoto("Ancora nessun feedback in questo periodo.") : `<div class="donut">${anello([[v, "var(--s1)", `Voto medio: ${dec(v)} su 10`], [10 - v, "var(--pale)"]], dec(v), "media su 10", `Soddisfazione media ${dec(v)} su 10`)}
-          <div class="stack">${D.aree.map((k, i) => `<div class="hbar"><span>${esc(k)}</span><div class="track" data-tip="${esc(k)}: ${dec(s.aree[i])} su 10"><i style="width:${s.aree[i] * 10}%"></i></div><b>${dec(s.aree[i])}</b></div>`).join("")}</div></div>`}</section>
+        ${!s.voli.length ? vuoto("Ancora nessun feedback in questo periodo.") : `<div class="donut">${anello([[v * .3, "var(--f1)", `Voto medio: ${dec(v)} su 10`], [v * .7, "var(--f2)", `Voto medio: ${dec(v)} su 10`], [10 - v, "var(--f3)"]], dec(v), "media su 10", `Soddisfazione media ${dec(v)} su 10`)}
+          <div class="voci">${D.aree.map((k, i) => `<div class="hbar"><span>${esc(k)}</span><b>${dec(s.aree[i])}</b><div class="track" data-tip="${esc(k)}: ${dec(s.aree[i])} su 10"><i style="width:${s.aree[i] * 10}%"></i></div></div>`).join("")}</div></div>`}</section>
       <section class="panel"><div><h2>Preventivi non confermati</h2><p class="muted small">Scegli un motivo per vedere i casi</p></div>
-        ${!s.prev.length ? vuoto("Ancora nessun motivo in questo periodo. Compaiono qui quando un preventivo non viene confermato.") : `<div class="donut">${anello(s.motivi.map((n, i) => [n, `var(--s${i + 1})`, `${D.motivi[i]}: ${n} (${perc(n, s.prev.length)})`]), s.prev.length, "preventivi", "Motivi di mancata conferma, valori nell'elenco accanto")}
-          <div class="motivi">${D.motivi.map((k, i) => `<button data-motivo="${i}"><i class="sw" style="background:var(--s${i + 1})"></i><span>${esc(k)}</span><small>${s.motivi[i]}</small><b>${perc(s.motivi[i], s.prev.length)}</b></button>`).join("")}</div></div>`}</section>
+        ${!s.prev.length ? vuoto("Ancora nessun motivo in questo periodo. Compaiono qui quando un preventivo non viene confermato.") : `<div class="donut">${anello(s.motivi.map((n, i) => [n, `var(--m${i + 1})`, `${D.motivi[i]}: ${n} (${perc(n, s.prev.length)})`]), s.prev.length, "preventivi", "Motivi di mancata conferma, valori nell'elenco accanto")}
+          <div class="motivi">${D.motivi.map((k, i) => `<button data-motivo="${i}"><i class="sw" style="background:var(--m${i + 1})"></i><span>${esc(k)}</span><small>${s.motivi[i]}</small><b>${perc(s.motivi[i], s.prev.length)}</b></button>`).join("")}</div></div>`}</section>
       <section class="panel"><h2>Cosa emerge</h2>${insight(s).length ? `<ul class="punti">${insight(s).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : vuoto("Servono le prime risposte.")}</section>
       <section class="panel"><h2>Azioni suggerite</h2>${proposte(s).length ? `<ul class="punti">${proposte(s).slice(0, 3).map((a) => `<li>${esc(a.testo)} <span class="small muted">(${esc(a.team)})</span></li>`).join("")}</ul>
         <div class="btns"><button class="btn alt" id="apriazioni">Apri le azioni</button></div>` : vuoto("Compaiono con i primi feedback.")}</section>
-      <section class="panel wide"><div><h2>Soddisfazione mese per mese</h2><p class="muted small">Voto complessivo medio, da 1 a 10</p></div>${s.voli.length ? linea(s.voli) : vuoto("Ancora nessun feedback in questo periodo.")}</section></div>`;
+      <section class="panel wide"><div><h2>Soddisfazione mese per mese</h2><p class="muted small">Voto complessivo medio, da 1 a 10</p></div>${s.voli.length ? linea(s.voli) : vuoto("Ancora nessun feedback in questo periodo.")}</section>
+      <details class="panel wide"><summary>Come si leggono gli indicatori</summary><dl>
+        <div><dt>Periodo</dt><dd>Conta i giorni all'indietro da oggi. Il confronto è con lo stesso numero di giorni subito prima.</dd></div>
+        <div><dt>Soddisfazione media</dt><dd>La media dei voti complessivi dati dopo il volo, da 1 a 10.</dd></div>
+        <div><dt>Tasso di riconversione</dt><dd>I preventivi prima non confermati e poi recuperati, sul totale dei non confermati nel periodo. Il recupero si registra caso per caso.</dd></div>
+        <div><dt>Motivi</dt><dd>La quota di ogni motivo sui preventivi non confermati nel periodo. Le percentuali sono arrotondate.</dd></div></dl></details></div>`;
     $$("[data-motivo]").forEach((b) => b.onclick = () => apriScheda("preventivi", D.motivi[b.dataset.motivo]));
     if ($("#apriazioni")) $("#apriazioni").onclick = () => apriScheda("azioni");
   }
@@ -148,13 +153,14 @@ window.CIELO_FEEDBACK = (A) => {
   }
 
   /* ---------- Scheda di un feedback ---------- */
+  const cliente = (x) => D.contatti.find((y) => (x.contatto ? y.id === x.contatto : pulito(y.nome) === pulito(x.cliente)));
   const voce = (t, v) => (v ? `<div><dt>${t}</dt><dd>${v}</dd></div>` : "");
   const prova = (x) => `<dl>${voce("Cosa ha detto", esc(x.commento))}${voce("Preferenza o esigenza futura", esc(x.preferenza))}${voce("Aspettativa non soddisfatta", esc(x.gap))}
     ${x.tipo === "volo" ? voce("Voto complessivo", `${dec(x.voto)} su 10`) + voce("Voti per voce", D.aree.map((a, i) => `${esc(a)} ${dec(x.aree[i])}`).join(", ")) : voce("Motivo", esc(x.motivo))}</dl>`;
   function caso(id) {
     const x = tutti().find((y) => y.id === id);
     if (!x) return;
-    const c = D.contatti.find((y) => (x.contatto ? y.id === x.contatto : pulito(y.nome) === pulito(x.cliente))), mio = A.stato.feedback.includes(x);
+    const c = cliente(x), mio = A.stato.feedback.includes(x);
     mostra(`${testata(x.cliente, [rif(x), x.tratta, data(x.data)].filter(Boolean).join(", "))}<div class="work"><div class="stack">
       ${x.tipo === "preventivo" ? `<div><span class="tag ${x.recuperato ? "ok" : ""}">${x.recuperato ? "Recuperato" : "Da recuperare"}</span></div>` : ""}${prova(x)}</div>
       <div class="btns">${x.tipo === "preventivo" ? `<button class="btn" id="frec">${x.recuperato ? "Annulla il recupero" : "Registra il recupero"}</button>` : ""}${c ? `<button class="btn alt" id="fcliente">Apri scheda cliente</button>` : ""}${mio ? `<button class="btn alt" id="fvia">Elimina feedback</button>` : ""}</div></div>`, true);
@@ -210,7 +216,8 @@ window.CIELO_FEEDBACK = (A) => {
         const x = scelta(), quando = $("#fdata").value, extra = { commento: val("#fcomm"), preferenza: val("#fpref"), gap: val("#fgap") };
         if (!x && (!val("#fcli") || !val("#ftratta"))) return no("Scrivi cliente e tratta.");
         if (!quando || quando > D.oggi) return no("Usa una data fino a oggi.");
-        const base = { tipo, id: nuovoId(), cliente: val("#fcli"), tratta: val("#ftratta"), data: quando, ...extra };
+        let id = nuovoId();
+        const base = { tipo, id, cliente: val("#fcli"), tratta: val("#ftratta"), data: quando, ...extra };
         if (volo) {
           const v = ["Voto complessivo", ...D.aree].map((_, i) => +$("#fv" + i).value);
           if (v.some((n) => !(n >= 1 && n <= 10))) return no("Dai a tutte le voci un voto da 1 a 10.");
@@ -222,12 +229,12 @@ window.CIELO_FEEDBACK = (A) => {
             const r = scheda(x);
             if (r.contatto && quando < r.contatto) return no("La risposta non può essere prima del ricontatto.");
             Object.assign(r, { contatto: r.contatto || quando, risposta: quando, esito: PERSO, motivo, ...extra, recuperato: false, esempio: false });
-            r.storia.unshift({ quando: D.oggi, cosa: `${PERSO}: ${motivo}` });
+            r.storia.unshift({ quando: D.oggi, cosa: `${PERSO}: ${motivo}` }); id = "c" + x.id;
           } else A.stato.feedback.push({ ...base, motivo, recuperato: false });
         }
         const g = PERIODI.find((p) => p[0] === ui.periodo)[2];
         if (g && quando < piu(D.oggi, -g)) ui.periodo = ""; // altrimenti il feedback appena inserito non si vedrebbe
-        A.salva(); dlg.close(); A.ridisegna(); toast("Feedback salvato: è nei grafici e nella scheda del cliente");
+        A.salva(); A.ridisegna(); caso(id); toast("Feedback salvato: è nei grafici e nella scheda del cliente");
       };
     };
     disegna();
@@ -264,11 +271,13 @@ window.CIELO_FEEDBACK = (A) => {
     const nome = (x) => `${x.tipo === "volo" ? "Volo" : "Preventivo"}: ${x.cliente}, ${x.tratta}, ${data(x.data)}`;
     const x = casi.find((y) => y.id === ui.caso) || casi[0], fatti = A.stato.feedback.filter((y) => y.tipo === "confronto"), finiti = fatti.filter((y) => y.dopo);
     const r = x && fatti.find((y) => y.partecipante === ui.partecipante && y.caso === x.id);
-    $("#contenuto").innerHTML = `<section class="panel stack"><div><h2>Il feedback cambia la decisione?</h2><p class="muted">Scrivi cosa proporresti con i soli dati commerciali. Poi leggi il feedback e annota cosa cambieresti.</p></div>
+    const c = x && cliente(x);
+    $("#contenuto").innerHTML = `<section class="panel stack"><div><h2>Il feedback cambia la decisione?</h2><p class="muted">Da provare con 2 o 3 Account Manager e un referente Marketing, su un volo completato e su un preventivo non confermato. Prima scrivi la proposta con i soli dati commerciali, poi leggi il feedback e annota cosa cambieresti.</p></div>
       ${!x ? `<p class="muted">Serve almeno un feedback registrato.</p>` : `<form class="stack" id="fconf" novalidate><div class="cols due"><div class="field"><label for="fpart">Partecipante</label><select id="fpart">${opzioni(PARTECIPANTI, ui.partecipante)}</select></div>
         <div class="field"><label for="fcaso">Caso</label><select id="fcaso">${casi.map((y) => `<option value="${esc(y.id)}" ${y === x ? "selected" : ""}>${esc(nome(y))}</option>`).join("")}</select></div></div>
+        <div class="msg"><dl id="commerciali">${voce("Cliente", esc(x.cliente))}${voce("Riferimento", esc(rif(x)))}${voce(x.tipo === "volo" ? "Volo completato" : PERSO, `${esc(x.tratta)}, ${data(x.data)}`)}${c ? voce("Broker", esc(scheda(c).broker)) + voce("Ultimo volo", c.ultimoVolo ? data(c.ultimoVolo) : "") : ""}</dl></div>
         <div class="field"><label for="fprima">Cosa proporresti con i soli dati commerciali</label><textarea id="fprima" maxlength="700" ${r ? "readonly" : ""}>${esc(r ? r.prima : "")}</textarea></div>
-        ${r ? `<div class="msg">${prova(x)}</div><div class="field"><label for="fdopo">Cosa cambieresti dopo aver letto il feedback</label><textarea id="fdopo" maxlength="700">${esc(r.dopo)}</textarea></div>` : ""}
+        ${r ? `<div class="msg">${prova(x)}</div><div class="field"><label for="fdopo">Criticità emersa e azione rivista</label><textarea id="fdopo" maxlength="700">${esc(r.dopo)}</textarea></div>` : ""}
         <p class="error" role="alert" hidden></p><div class="btns"><button class="btn">${r ? "Salva" : "Salva e mostra il feedback"}</button></div></form>`}</section>
       ${finiti.length ? `<section class="panel stack"><h2>Confronti completati: ${finiti.length}</h2>${finiti.map((y, i) => `<details><summary>${esc(y.partecipante)}. ${esc(y.titolo)}</summary><p><b>Prima:</b> ${esc(y.prima)}</p><p><b>Dopo:</b> ${esc(y.dopo)}</p><p><button class="btn alt" data-canc="${i}">Elimina</button></p></details>`).join("")}</section>` : ""}`;
     $$("[data-canc]").forEach((b) => b.onclick = () => conferma(b, "Conferma", "feedback", finiti[b.dataset.canc]));
@@ -278,7 +287,7 @@ window.CIELO_FEEDBACK = (A) => {
     $("#fconf").onsubmit = (e) => {
       e.preventDefault();
       const testo = $(r ? "#fdopo" : "#fprima").value.trim();
-      if (!testo) { const p = $(".error", e.target); p.textContent = r ? "Scrivi cosa cambieresti." : "Scrivi prima la tua proposta."; p.hidden = false; return; }
+      if (!testo) { const p = $(".error", e.target); p.textContent = r ? "Scrivi la criticità emersa e l'azione rivista." : "Scrivi prima la tua proposta."; p.hidden = false; return; }
       ui.caso = x.id;
       if (r) r.dopo = testo; else A.stato.feedback.push({ tipo: "confronto", id: nuovoId(), data: D.oggi, partecipante: ui.partecipante, caso: x.id, titolo: nome(x), prima: testo, dopo: "" });
       A.salva(); confronto(); toast(r ? "Confronto salvato" : "Proposta salvata: ora leggi il feedback"); if (!r) $("#fdopo").focus();
@@ -311,7 +320,7 @@ window.CIELO_FEEDBACK = (A) => {
     if (!r.length) return "";
     const perso = r.find((x) => x.tipo === "preventivo");
     return `<div class="detto"><h3>Cosa ci ha già detto</h3>
-      <ul class="hist">${r.slice(0, 3).map((x) => `<li><b>${x.tipo === "volo" ? `Volo, ${dec(x.voto)} su 10` : `${esc(x.motivo)}${x.recuperato ? ", poi recuperato" : ""}`}</b> <span class="muted">${esc(x.tratta)}, ${data(x.data)}</span>${x.commento ? `<br>${esc(x.commento)}` : ""}${x.preferenza ? `<br><span class="muted">Preferenza:</span> ${esc(x.preferenza)}` : ""}</li>`).join("")}</ul>
+      <ul class="hist">${r.slice(0, 3).map((x) => `<li><b>${x.tipo === "volo" ? `Volo, ${dec(x.voto)} su 10` : `${esc(x.motivo)}${x.recuperato ? ", poi recuperato" : ""}`}</b> <span class="muted">${esc(x.tratta)}, ${data(x.data)}</span>${x.commento ? `<br>${esc(x.commento)}` : ""}${x.preferenza ? `<br><span class="muted">Preferenza:</span> ${esc(x.preferenza)}` : ""}${x.gap ? `<br><span class="muted">Aspettativa non soddisfatta:</span> ${esc(x.gap)}` : ""}</li>`).join("")}</ul>
       ${r.length > 3 ? `<p class="small muted">Altri ${r.length - 3} nella pagina Feedback e motivi.</p>` : ""}
       ${perso ? `<p class="msg">Per la nuova offerta: ${esc(D.consigli[D.motivi.indexOf(perso.motivo)] || "")}</p>` : ""}</div>`;
   }

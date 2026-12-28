@@ -419,7 +419,7 @@
     if (PILOTA && !PIL.dentro()) return;
     const v = viste[location.hash.slice(1)] ? location.hash.slice(1) : "radar";
     if (dlg.open && resta !== true) dlg.close();
-    $$("nav a").forEach((a) => a.hash === "#" + v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+    $$("nav a").forEach((a) => a.hash === "#" + (v === "test" ? "radar" : v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     viste[v]();
     if (resta === true) return;
     if (v === "test") $("#test").scrollIntoView(); else scrollTo(0, 0);
