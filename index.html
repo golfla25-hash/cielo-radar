@@ -2,6 +2,9 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
+<!-- La pagina può parlare solo con il database della versione pilota. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://shoomdpkzjyuhusdnewq.supabase.co; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Customer Reactivation Radar – demo con dati simulati</title>
@@ -20,7 +23,8 @@
       <a href="#feedback">Feedback e motivi</a>
       <a href="#info">Info</a>
     </nav>
-    <span class="demo">Demo, dati simulati</span>
+    <span class="demo" id="salvataggio" role="status">Dati simulati</span>
+    <div class="versioni" role="group" aria-label="Versione"><a href="?" id="vdemo">Demo</a><a href="?pilota" id="vpilota">Pilota</a></div>
   </div>
 </header>
 <main id="app" tabindex="-1"></main>
@@ -28,6 +32,7 @@
 <div id="toast" role="status" aria-live="polite" popover="manual"></div>
 <div id="tip" aria-hidden="true"></div>
 <script src="data.js"></script>
+<script src="pilota.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

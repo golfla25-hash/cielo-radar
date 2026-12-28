@@ -424,6 +424,11 @@
   }
 
   /* ---------- Navigazione ---------- */
+  // Demo e pilota sono la stessa pagina ricaricata: i dati dell'una non entrano mai nell'altra.
+  $(PILOTA ? "#vpilota" : "#vdemo").setAttribute("aria-current", "true");
+  if (PILOTA) { document.title = "Customer Reactivation Radar – versione pilota"; $("nav a[href='#info']").textContent = "Dati"; }
+  // Nell'anteprima di Claude il database non è raggiungibile: il pilota si apre dal link pubblico.
+  if (window.self !== window.top) Object.assign($("#vpilota"), { href: "https://golfla25-hash.github.io/cielo-radar/?pilota", target: "_blank", rel: "noopener" });
   const viste = { radar: vistaRadar, test: vistaRadar, feedback: vistaFeedback, info: vistaInfo };
   function vai() {
     if (PILOTA && !PIL.dentro()) return;

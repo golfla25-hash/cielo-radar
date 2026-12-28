@@ -2,11 +2,11 @@
 
 Strumento del Team 3 (corso di Cambiamento Organizzativo) sul caso Cielo Aviation. Aiuta i broker a capire chi ricontattare, partendo da clienti inattivi e preventivi in sospeso, e raccoglie esiti, motivi e feedback.
 
-Ci sono due versioni:
+Ci sono due versioni nella stessa pagina. Si passa dall'una all'altra con il pulsante in alto a destra:
 
 | | Demo | Pilota |
 |---|---|---|
-| Pagina | `index.html` | `pilota.html` |
+| Indirizzo | `index.html` | `index.html?pilota` |
 | Dati | Simulati e inventati | Contatti inseriti da Cielo |
 | Accesso | Libero | Solo utenti autorizzati, con password |
 | Dove si salva | Nel browser di chi la usa | In un database protetto e condiviso tra i broker |

@@ -2,6 +2,7 @@
    I contatti stanno in un database protetto, mai in questi file: il repository è pubblico. */
 (function () {
   "use strict";
+  if (!new URLSearchParams(location.search).has("pilota")) return; // senza ?pilota nell'indirizzo si apre la demo
   const D = window.CIELO_DATA;
   Object.assign(D, { contatti: [], brokers: [], voli: [], esempio: {} });
   Object.keys(D.storicoMotivi).forEach((k) => { D.storicoMotivi[k] = 0; });
@@ -265,7 +266,7 @@
     const foto = (c) => { const { id, ...dati } = c; return JSON.stringify({ dati, scheda: A.stato.schede[id] }); };
     const cambiati = () => A.stato.contatti.filter((c) => viste.has(c.id) && viste.get(c.id).foto !== foto(c));
     const sospesi = () => cambiati().length > 0 || A.stato.finestra !== finestraVista || [...A.stato.feedback, ...A.stato.azioni].some((x) => !inviati.has(x));
-    const segnale = (t) => { $("#salvataggio").textContent = t; };
+    const segnale = (t) => { const s = $("#salvataggio"); s.textContent = t; s.classList.toggle("avviso", t.startsWith("Modifiche")); };
     function togli(id) { A.stato.contatti = A.stato.contatti.filter((c) => c.id !== id); delete A.stato.schede[id]; viste.delete(id); }
     function accogli(riga) {
       const c = { ...pulisciContatto(riga.dati), id: riga.id }, i = A.stato.contatti.findIndex((x) => x.id === c.id);
@@ -350,7 +351,7 @@
       }
     }
     function vistaAccesso(messaggio) {
-      document.body.classList.add("fuori"); segnale("Versione pilota");
+      document.body.classList.add("fuori"); segnale("Lista condivisa");
       A.app.innerHTML = `<div class="wrap"><form class="panel stack accesso" id="fa" novalidate><h1>Accedi al Radar</h1><p class="muted">Riservato ai broker autorizzati da Cielo Aviation.</p>
         ${messaggio ? `<p class="msg">${esc(messaggio)}</p>` : ""}
         <div class="field"><label for="aemail">Email</label><input type="email" id="aemail" autocomplete="username" required></div>
