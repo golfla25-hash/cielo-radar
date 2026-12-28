@@ -113,13 +113,11 @@
 
   /* ---------- Pagina Radar ---------- */
   const PIEDE = `<footer class="wrap">Progetto universitario del Team 3. Clienti e numeri sono inventati.</footer>`;
-  const ARCHI = `<svg class="arcs" viewBox="0 0 900 900" aria-hidden="true" fill="none" stroke="#5f86a8" stroke-opacity=".55">${[130, 210, 290, 370, 445].map((r) => `<circle cx="450" cy="450" r="${r}"/>`).join("")}<path d="M60 890C190 640 420 560 880 600" stroke="#3d87c8" stroke-opacity="1" stroke-width="2" stroke-dasharray="3 8"/></svg>`;
 
   function vistaRadar() {
     app.innerHTML = `
-      <section class="hero">${ARCHI}<div class="wrap"><img class="plane" src="img/aereo.avif" alt="" width="776" height="259">
-        <div class="txt"><h1>Customer Reactivation Radar</h1><p>Individua chi ricontattare, riparti dallo storico e registra l'esito.</p>
-        <button class="btn light" id="esporta">Esporta test CSV</button></div></div></section>
+      <section class="hero"><div class="wrap"><div><h1>Customer Reactivation Radar</h1><p>Individua chi ricontattare, riparti dallo storico e registra l'esito.</p></div>
+        <button class="btn light" id="esporta">Esporta test CSV</button></div></section>
       <div class="wrap">
         <div class="strip up" id="conti"></div>
         <section class="panel" aria-labelledby="hl">

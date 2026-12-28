@@ -2,8 +2,8 @@
   color-scheme: light;
   --navy: #03253d; --blue: #3d87c8; --blue-d: #1f64a3; --sky: #8bb7de; --pale: #dfeaf5;
   --bg: #f0ede6; --card: #fff; --line: #dfdbd1; --edge: #8794a3; --ink: #03253d; --ink2: #566178;
-  --red: #a51616; --red-bg: #fbe8e6; --ok: #17633a; --ok-bg: #e2f2e8; --amb: #7a4700; --amb-bg: #fcefd5;
-  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17;
+  --red: #a51616;
+  --s1: #3d87c8; --s2: #03253d; --s3: #8bb7de; --s4: #1f64a3; --s5: #c3d7ea; --s6: #64798d;
 }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
@@ -33,12 +33,9 @@ nav a[aria-current] { color: #fff; background: #17405f; }
 header :focus-visible { outline-color: var(--sky); outline-offset: -3px; }
 .demo { font-size: .875rem; color: #c9d9e8; white-space: nowrap; }
 
-.hero { background: var(--navy); color: #fff; position: relative; overflow: hidden; }
-.hero .wrap { position: relative; padding-block: 48px 104px; min-height: 340px; display: grid; align-content: center; }
-.hero .txt { max-width: 610px; position: relative; z-index: 1; }
-.hero p { color: #d3e0ec; font-size: 1.125rem; margin: 14px 0 26px; max-width: 34ch; }
-.hero .arcs { position: absolute; right: -170px; top: -330px; width: 900px; height: 900px; }
-.hero .plane { position: absolute; right: -60px; top: 34px; width: 680px; height: auto; }
+.hero { background: var(--navy); color: #fff; }
+.hero .wrap { padding-block: 44px 108px; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 24px; }
+.hero p { color: var(--sky); font-size: 1.125rem; margin-top: 12px; }
 .plain { padding-block: 40px 4px; }
 .plain p { color: var(--ink2); margin-top: 8px; max-width: 62ch; }
 
@@ -86,9 +83,9 @@ td small, th small { display: block; color: var(--ink2); font-size: .875rem; }
 .open { background: none; border: 1px solid #b9c5d1; border-radius: 8px; padding: 7px 12px; font-size: .9375rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .open:hover { background: var(--pale); }
 .tag { display: inline-block; font-size: .875rem; font-weight: 600; border-radius: 7px; padding: 3px 9px; background: #e9edf1; color: #33475a; white-space: nowrap; }
-.tag.alta { background: var(--red-bg); color: var(--red); }
-.tag.ok { background: var(--ok-bg); color: var(--ok); }
-.tag.due { background: var(--amb-bg); color: var(--amb); }
+.tag.alta { background: var(--navy); color: #fff; }
+.tag.ok { background: var(--sky); color: var(--navy); }
+.tag.due { background: var(--blue-d); color: #fff; }
 .tag.blu { background: var(--pale); color: #174f84; }
 .empty { padding: 36px 0; text-align: center; color: var(--ink2); }
 
@@ -129,7 +126,7 @@ fieldset { border: 0; } legend { padding: 0; margin-bottom: 8px; }
 .choices input:checked + span { background: var(--navy); border-color: var(--navy); color: #fff; }
 .choices input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
 .msg { border-radius: 10px; padding: 12px 14px; background: var(--pale); font-size: .9375rem; }
-.msg.due { background: var(--amb-bg); color: var(--amb); } .msg.ok { background: var(--ok-bg); color: var(--ok); }
+.msg.due { background: var(--blue-d); color: #fff; }
 .error { color: var(--red); font-weight: 600; font-size: .9375rem; }
 .rate { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .rate legend { float: left; margin: 0; flex: 1; }
@@ -157,8 +154,6 @@ footer { padding: 28px 0 40px; color: var(--ink2); font-size: .875rem; }
 
 @media (max-width: 1000px) {
   .demo { display: none; }
-  .hero .plane { width: 470px; right: -130px; top: 10px; }
-  .hero .txt { max-width: 420px; }
   .grid, .dbody { grid-template-columns: minmax(0, 1fr); }
   .strip { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
   .strip > * { border-left: 0; border-top: 1px solid var(--line); }
@@ -169,8 +164,7 @@ footer { padding: 28px 0 40px; color: var(--ink2); font-size: .875rem; }
   .wrap { padding-inline: 16px; }
   .bar { flex-wrap: wrap; gap: 4px; padding-top: 14px; }
   nav { flex: 0 0 100%; margin-inline: -8px; padding-bottom: 8px; gap: 0; } nav a { padding: 10px 8px; font-size: .875rem; }
-  .hero .wrap { padding-block: 146px 92px; }
-  .hero .plane { width: 350px; right: -30px; top: 10px; }
+  .hero .wrap { padding-block: 28px 92px; gap: 20px; }
   .hero p { font-size: 1rem; }
   .strip > * { padding: 14px 16px; } .strip b { font-size: 1.75rem; }
   .panel { padding: 18px 16px; }
