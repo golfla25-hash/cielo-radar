@@ -129,9 +129,6 @@ fieldset { border: 0; } legend { padding: 0; margin-bottom: 8px; }
 .msg { border-radius: 10px; padding: 12px 14px; background: var(--pale); font-size: .9375rem; }
 .msg.due { background: var(--blue-d); color: #fff; }
 .error { color: var(--red); font-weight: 600; font-size: .9375rem; }
-.rate { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.rate legend { float: left; margin: 0; flex: 1; }
-.rate .choices { flex-wrap: nowrap; } .rate .choices span { width: 44px; text-align: center; padding: 9px 0; }
 
 /* Regole degli alert */
 .regole { margin-top: 14px; }
@@ -148,6 +145,21 @@ form.accesso { margin: 56px auto; } form.accesso h1 { font-size: 1.75rem; }
 input[type=file] { padding: 8px; }
 .cols.due { grid-template-columns: 1fr 1fr; }
 
+/* Feedback e motivi */
+.schede { display: flex; gap: 4px; margin-top: 24px; border-bottom: 1px solid #cfc9bc; overflow-x: auto; }
+.schede button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 14px; font-weight: 600; font-size: .9375rem; color: var(--ink2); cursor: pointer; white-space: nowrap; flex: none; }
+.schede button:hover { color: var(--ink); } .schede button[aria-current] { color: var(--ink); border-color: var(--blue); }
+.schede :focus-visible { outline-offset: -3px; }
+#voce { display: flex; align-items: center; justify-content: space-between; gap: 20px 32px; flex-wrap: wrap; }
+#voce dl { grid-auto-flow: column; gap: 32px; } #voce dd { font-size: 1.0625rem; }
+.motivi { display: grid; gap: 2px; }
+.motivi button { display: grid; grid-template-columns: 11px 1fr auto 44px; gap: 10px; align-items: center; background: none; border: 0; border-radius: 8px; padding: 8px; text-align: left; font-size: .9375rem; cursor: pointer; }
+.motivi button:hover { background: #eef4fa; } .motivi b, .motivi small { text-align: right; } .motivi small { color: var(--ink2); font-size: .875rem; }
+.motivi .sw { margin: 0; }
+.punti { padding-left: 20px; display: grid; gap: 8px; }
+.detto { display: grid; gap: 12px; } .detto li { padding-left: 14px; border-left: 3px solid var(--sky); } .detto .hist { gap: 12px; }
+.voti { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+
 /* Grafici */
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; }
 .grid .panel { margin: 0; display: grid; gap: 18px; align-content: start; }
@@ -157,7 +169,7 @@ svg { display: block; width: 100%; height: auto; font-family: inherit; }
 .nums { font-size: .9375rem; } .nums th, .nums td { padding: 7px 0; }
 .nums td, .nums thead th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 9px; }
-.hbar { display: grid; grid-template-columns: 100px 1fr 34px; gap: 12px; align-items: center; font-size: .9375rem; }
+.hbar { display: grid; grid-template-columns: 138px 1fr 34px; gap: 12px; align-items: center; font-size: .9375rem; }
 .track { background: #e9eef3; border-radius: 4px; height: 20px; } .track i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--s1); }
 .actions { list-style: none; } .actions li { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .addrow { display: grid; grid-template-columns: 1fr 170px auto; gap: 10px; align-items: end; } .addrow .btn { min-height: 44px; }
@@ -196,5 +208,6 @@ footer { padding: 28px 0 40px; color: var(--ink2); font-size: .875rem; }
   .dhead, .side, .work { padding-inline: 16px; }
   .cols, .cols.due, .donut, .addrow { grid-template-columns: minmax(0, 1fr); } .donut svg { max-width: 190px; margin: auto; }
   .info thead { display: none; } .info tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); } .info th, .info td { display: block; border: 0; padding: 2px 0; }
-  .rate { display: block; } .rate legend { float: none; margin-bottom: 6px; }
+  #voce dl { grid-auto-flow: row; gap: 10px; } .voti { grid-template-columns: 1fr 1fr; }
+  .risp thead { display: none; } .risp tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); } .risp td { display: block; border: 0; padding: 2px 0; }
 }

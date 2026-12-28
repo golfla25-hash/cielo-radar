@@ -30,10 +30,10 @@
       // Un cliente ha chiesto di non ricevere proposte: il Radar blocca il ricontatto.
       contattabile: i !== 12,
       ultimaTratta: tratte[(i + 2) % 7],
-      ultimoVolo: giorno(preventivo ? -(40 + (i * 23) % 260) : -fermo),
+      ultimoVolo: giorno(preventivo ? -(8 + (i * 23) % 150) : -fermo),
       voli,
       // Date di tutti i voli, dal più recente: da qui l'app calcola la priorità. In futuro arriveranno dal CRM.
-      storico: preventivo ? null : Array.from({ length: voli }, (_, k) => giorno(-fermo - (k < voliAnno ? Math.round(k * 350 / voliAnno) : 380 + (k - voliAnno) * 45))),
+      storico: Array.from({ length: voli }, (_, k) => giorno(-(preventivo ? 8 + (i * 23) % 150 : fermo) - (k < voliAnno ? Math.round(k * 350 / voliAnno) : 380 + (k - voliAnno) * 45))),
       codice: "CA-" + (1001 + i),
       tratta: tratte[i % 7],
       inviato: giorno(-attesa),
@@ -44,6 +44,45 @@
       campione: i < 10 || (i >= 15 && i < 23)
     };
   });
+
+  /* Storico simulato di feedback post-volo e preventivi non confermati, sugli stessi clienti del Radar.
+     Negli ultimi sei mesi: 42 feedback e 28 preventivi non confermati, di cui 5 poi recuperati. */
+  const motivi = ["Prezzo percepito alto", "Disponibilità e operatività", "Cambio di programmi", "Preferenza per altro operatore", "Altre motivazioni"];
+  const diVolo = [
+    ["Partenza puntuale e assistenza ottima. Il cambio di orario è stato difficile da concordare.", "Maggiore flessibilità sugli orari", "Cambio di orario più semplice"],
+    ["Cabina confortevole ed equipaggio disponibile.", "Cabina adatta al lavoro", ""],
+    ["Servizio puntuale. Avevamo chiesto più opzioni vegetariane.", "Menu vegetariano", "Opzioni vegetariane a bordo"],
+    ["Il team ha gestito bene il transfer. Vorremmo un orario più flessibile al ritorno.", "Transfer coordinato e orario flessibile", ""],
+    ["Assistenza rapida, ritorno da programmare il mese prossimo.", "Proposta per il volo di ritorno", ""]
+  ];
+  const diPreventivo = [
+    ["La proposta supera il budget. Possiamo valutare un aereo più piccolo.", "Alternativa entro budget"],
+    ["La fascia richiesta non era disponibile.", "Partenza nella prima fascia mattutina"],
+    ["L'evento è stato rinviato.", "Ricontatto dopo la nuova data"],
+    ["L'altro operatore ha offerto un orario più adatto.", "Più opzioni di partenza"],
+    ["Le condizioni di cambio non erano compatibili con il programma.", "Condizioni di modifica più chiare"]
+  ];
+  // I feedback partono dai voli veri della demo: prima gli ultimi voli di ogni cliente, poi i precedenti.
+  const voliFatti = contatti.flatMap((c) => c.storico.map((data, k) => ({ c, k, data }))).sort((a, b) => a.k - b.k || a.c.id - b.c.id);
+  const tra = (da, a) => voliFatti.filter((v) => v.data >= giorno(-da) && v.data <= giorno(-a));
+  const recenti = tra(183, 3).slice(0, 42);
+  const votati = [...recenti, ...tra(366, 184).slice(0, 34), ...voliFatti.filter((v) => !v.k && v.data < giorno(-366))];
+  const risposte = votati.map(({ c, k, data }, i) => {
+    const [commento, preferenza, gap] = diVolo[i % 5];
+    const umore = [.4, -.9, .5, .4, -.4, .3, .4][i % 7];
+    const aree = [9.6, 9.3, 8.9, 8.8, 9.4].map((v, j) => Math.round(Math.min(10, v - .08 + umore + [-.6, -.2, 0, .2, .6][(i + j) % 5] - (i >= recenti.length ? .4 : 0)) * 10) / 10);
+    return { tipo: "volo", id: "CL-" + (101 + i), cliente: c.nome, tratta: tratte[(c.id + 1 + k) % 7], data, voto: Math.round(aree.reduce((a, b) => a + b) * 2) / 10, aree, commento, preferenza, gap };
+  });
+  const ordineMotivi = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 4, 4];
+  const recuperi = [0, 0];
+  for (let i = 0; i < 52; i++) {
+    const c = contatti[(i * 5 + 3) % 28], m = i < 28 ? ordineMotivi[(i * 9) % 28] : i % 5, prima = i < 28 ? 0 : 1;
+    const data = giorno(-(i < 28 ? 4 + Math.round(i * 6.3) : 188 + (i - 28) * 7));
+    // Un preventivo può risultare recuperato solo se il cliente ha volato dopo.
+    const recuperato = c.ultimoVolo > data && recuperi[prima] < [5, 3][prima];
+    if (recuperato) recuperi[prima]++;
+    risposte.push({ tipo: "preventivo", id: "CA-" + (990 - i), cliente: c.nome, tratta: tratte[(i * 3) % 7], data, motivo: motivi[m], commento: diPreventivo[m][0], preferenza: diPreventivo[m][1], gap: "", recuperato });
+  }
 
   window.CIELO_DATA = {
     oggi: giorno(0), giorno, contatti,
@@ -57,25 +96,11 @@
     // Quando un preventivo in sospeso ha priorità alta
     urgenza: { preventivoGiorni: 14, partenzaGiorni: 14 },
 
-    motivi: ["Prezzo", "Disponibilità aereo", "Tempistiche", "Altro operatore", "Esigenza annullata", "Altro"],
-    aree: ["Puntualità", "Comfort", "Catering", "Assistenza"],
+    motivi, aree: ["Puntualità", "Comfort a bordo", "Catering", "Flessibilità", "Assistenza"],
 
-    voli: [
-      { id: "v1", cliente: "Atelier Marenco", tratta: "Milano Linate – Parigi Le Bourget", data: giorno(-10) },
-      { id: "v2", cliente: "Famiglia Rovati", tratta: "Roma Ciampino – Innsbruck", data: giorno(-8) },
-      { id: "v3", cliente: "Delmas Consulting", tratta: "Torino – Londra Farnborough", data: giorno(-6) }
-    ],
-
-    // Storico simulato dei grafici: motivi raccolti e voti post-volo degli ultimi sei mesi
-    storicoMotivi: { "Prezzo": 11, "Disponibilità aereo": 6, "Tempistiche": 5, "Altro operatore": 7, "Esigenza annullata": 4, "Altro": 2 },
-    storicoFeedback: [
-      { mese: mese(5), n: 9, voto: 3.9, aree: [3.6, 4.2, 3.7, 4.3] },
-      { mese: mese(4), n: 12, voto: 3.7, aree: [3.2, 4.1, 3.6, 4.2] },
-      { mese: mese(3), n: 8, voto: 4.0, aree: [3.9, 4.3, 3.6, 4.4] },
-      { mese: mese(2), n: 7, voto: 4.1, aree: [4.0, 4.3, 3.8, 4.5] },
-      { mese: mese(1), n: 6, voto: 4.3, aree: [4.2, 4.4, 3.9, 4.6] },
-      { mese: mese(0), n: 5, voto: 4.2, aree: [4.1, 4.5, 3.8, 4.6] }
-    ],
+    // Una frase da tenere presente prima di preparare una nuova offerta, per ogni motivo
+    consigli: ["Proponi anche un'alternativa entro budget.", "Conferma subito la disponibilità e offri una seconda fascia oraria.", "Chiedi se le nuove date sono state fissate.", "Offri più opzioni di partenza e spiega cosa è incluso.", "Chiarisci fin dall'inizio le condizioni di modifica."],
+    risposte,
 
     // "Carica un esempio" riempie il test con questi esiti inventati.
     // Giorni rispetto a oggi: contatto, risposta. Senza esito il contatto è ancora aperto.
@@ -90,10 +115,10 @@
       8: { contatto: -9, esito: "Nessuna risposta", minuti: 5 },
       9: { contatto: -8, esito: "Nessuna risposta", minuti: 8 },
       16: { contatto: -9, esito: "Preventivo confermato", risposta: -8, minuti: 10 },
-      17: { contatto: -9, esito: "Preventivo non confermato", risposta: -6, motivo: "Prezzo", minuti: 9 },
+      17: { contatto: -9, esito: "Preventivo non confermato", risposta: -6, motivo: "Prezzo percepito alto", commento: "La proposta supera il budget.", preferenza: "Aereo più piccolo", minuti: 9 },
       18: { contatto: -8, minuti: 6 },
       19: { contatto: -7, esito: "Modifica del volo", risposta: -4, minuti: 14 },
-      20: { contatto: -7, esito: "Preventivo non confermato", risposta: -5, motivo: "Altro operatore", minuti: 7 },
+      20: { contatto: -7, esito: "Preventivo non confermato", risposta: -5, motivo: "Preferenza per altro operatore", commento: "Hanno scelto un orario più comodo.", preferenza: "Più opzioni di partenza", minuti: 7 },
       21: { contatto: -2, minuti: 8 }
     }
   };

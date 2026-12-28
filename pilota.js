@@ -4,9 +4,7 @@
   "use strict";
   if (!new URLSearchParams(location.search).has("pilota")) return; // senza ?pilota nell'indirizzo si apre la demo
   const D = window.CIELO_DATA;
-  Object.assign(D, { contatti: [], brokers: [], voli: [], esempio: {} });
-  Object.keys(D.storicoMotivi).forEach((k) => { D.storicoMotivi[k] = 0; });
-  D.storicoFeedback.forEach((m) => { m.n = 0; m.voto = 0; m.aree = m.aree.map(() => 0); });
+  Object.assign(D, { contatti: [], brokers: [], risposte: [], esempio: {} });
 
   const LIBERO = "Da assegnare";
   const COLONNE = [
@@ -121,7 +119,7 @@
   const pulisciContatto = (x) => controlla({ ...x, tipo: x.preventivo ? "Preventivo" : "Inattivo", consenso: x.contattabile === true }).c;
   const pulisciScheda = (r, c) => ({
     broker: testo(r.broker, 60) || c.broker, campione: r.campione !== false, contatto: gg(r.contatto), esito: uno(r.esito, ESITI), risposta: gg(r.risposta),
-    minuti: String(leggiNumero(r.minuti) || ""), motivo: uno(r.motivo, D.motivi), note: String(r.note || "").slice(0, 600), oggetto: String(r.oggetto || "").slice(0, 300), testo: String(r.testo || "").slice(0, 6000),
+    minuti: String(leggiNumero(r.minuti) || ""), motivo: uno(r.motivo, D.motivi), commento: testo(r.commento, 700), preferenza: testo(r.preferenza, 180), gap: testo(r.gap, 180), recuperato: r.recuperato === true && r.esito === "Preventivo non confermato", note: String(r.note || "").slice(0, 600), oggetto: String(r.oggetto || "").slice(0, 300), testo: String(r.testo || "").slice(0, 6000),
     scartato: r.scartato === true, esempio: false, storia: (Array.isArray(r.storia) ? r.storia : []).slice(0, 100).map((e) => ({ quando: gg(e.quando) || D.oggi, cosa: testo(e.cosa, 200) }))
   });
   function pulisciRegole(r) {
@@ -129,9 +127,14 @@
     return r && r.alta && r.media && r.bassa && ok(r.alta.voli, 365) && ok(r.media.voli, 365) && r.alta.voli > r.media.voli && [r.alta, r.media, r.bassa].every((x) => ok(x.mesi, 60))
       ? { alta: { voli: r.alta.voli, mesi: r.alta.mesi }, media: { voli: r.media.voli, mesi: r.media.mesi }, bassa: { mesi: r.bassa.mesi } } : structuredClone(D.regole);
   }
-  const voto = (v) => Math.min(5, Math.max(1, Math.round(+v) || 1));
-  const pulisciFeedback = (f) => ({ volo: testo(f.volo, 160), data: gg(f.data) || D.oggi, voto: voto(f.voto), aree: D.aree.map((_, i) => voto((f.aree || [])[i])), commento: String(f.commento || "").slice(0, 400) });
-  const pulisciAzione = (a) => ({ testo: testo(a.testo, 160), da: uno(a.da, ["Motivi", "Feedback"]) || "Motivi", data: gg(a.data) || D.oggi });
+  const voto = (v) => Math.min(10, Math.max(1, Math.round(+v * 10) / 10 || 1));
+  const pulisciFeedback = (f) => {
+    const base = { tipo: uno(f.tipo, ["volo", "preventivo", "confronto"]) || "volo", id: testo(f.id, 40), data: gg(f.data) || D.oggi };
+    if (base.tipo === "confronto") return { ...base, partecipante: testo(f.partecipante, 40), caso: testo(f.caso, 40), titolo: testo(f.titolo, 300), prima: String(f.prima || "").slice(0, 700), dopo: String(f.dopo || "").slice(0, 700) };
+    const c = { ...base, cliente: testo(f.cliente, 120), tratta: testo(f.tratta, 120), commento: testo(f.commento, 700), preferenza: testo(f.preferenza, 180), gap: testo(f.gap, 180) };
+    return c.tipo === "volo" ? { ...c, voto: voto(f.voto), aree: D.aree.map((_, i) => voto((f.aree || [])[i])) } : { ...c, motivo: uno(f.motivo, D.motivi) || D.motivi[4], recuperato: f.recuperato === true };
+  };
+  const pulisciAzione = (a) => ({ chiave: testo(a.chiave, 20), testo: testo(a.testo, 160), team: testo(a.team, 40), stato: uno(a.stato, ["Da valutare", "In lavorazione", "Completata"]) || "Da valutare", data: gg(a.data) || D.oggi });
 
   /* ---------- Accesso e database ----------
      Indirizzo e chiave pubblica possono stare qui: da soli non danno accesso a niente.
@@ -224,7 +227,7 @@
       };
       if (id) $("#elimina").onclick = async (e) => {
         const b = e.target;
-        if (!b.dataset.sicuro) { b.dataset.sicuro = "1"; b.textContent = "Conferma: elimina per tutti contatto ed esiti"; return; }
+        if (!b.dataset.sicuro) { b.dataset.sicuro = "1"; b.textContent = "Conferma: elimina per tutti contatto, esiti e motivo"; return; }
         b.disabled = true;
         try { await api(`/rest/v1/contatti?id=eq.${id}`, "DELETE"); togli(id); A.rifai(); dlg.close(); toast("Contatto eliminato"); }
         catch (x) { b.disabled = false; guasto(x, $(".error", f)); }
@@ -268,12 +271,12 @@
 
     /* ---------- Lista condivisa ---------- */
     // Per ogni contatto si ricorda l'ultima versione vista: se nel frattempo un collega l'ha cambiata, il database rifiuta la modifica.
-    const viste = new Map(), inviati = new WeakSet();
+    const viste = new Map(), inviati = new WeakMap(); // feedback e azioni: riga del database e ultima versione salvata
     const regolazioni = () => JSON.stringify({ finestra: A.stato.finestra, regole: A.stato.regole });
     let regolazioniViste = JSON.stringify({ finestra: D.finestra, regole: D.regole }), timer = 0, invio = null, fallito = false, abilitato = false;
     const foto = (c) => { const { id, ...dati } = c; return JSON.stringify({ dati, scheda: A.stato.schede[id] }); };
     const cambiati = () => A.stato.contatti.filter((c) => viste.has(c.id) && viste.get(c.id).foto !== foto(c));
-    const sospesi = () => cambiati().length > 0 || regolazioni() !== regolazioniViste || [...A.stato.feedback, ...A.stato.azioni].some((x) => !inviati.has(x));
+    const sospesi = () => cambiati().length > 0 || regolazioni() !== regolazioniViste || [...A.stato.feedback, ...A.stato.azioni].some((x) => inviati.get(x)?.foto !== JSON.stringify(x));
     const segnale = (t) => { const s = $("#salvataggio"); s.textContent = t; s.classList.toggle("avviso", t.startsWith("Modifiche")); };
     function togli(id) { A.stato.contatti = A.stato.contatti.filter((c) => c.id !== id); delete A.stato.schede[id]; viste.delete(id); }
     function accogli(riga) {
@@ -310,7 +313,13 @@
             }
             if (regolazioni() !== regolazioniViste) { const n = regolazioni(); await api("/rest/v1/impostazioni?id=eq.1", "PATCH", JSON.parse(n)); regolazioniViste = n; }
             for (const [t, voci] of [["feedback", A.stato.feedback], ["azioni", [...A.stato.azioni].reverse()]])
-              for (const x of voci) if (!inviati.has(x)) { await api("/rest/v1/" + t, "POST", { dati: x }); inviati.add(x); }
+              for (const x of voci) {
+                const f = JSON.stringify(x), v = inviati.get(x);
+                if (v?.foto === f) continue;
+                const [riga] = v ? await api(`/rest/v1/${t}?id=eq.${v.id}`, "PATCH", { dati: JSON.parse(f) }, RITORNA) : await api("/rest/v1/" + t, "POST", { dati: JSON.parse(f) }, RITORNA);
+                if (riga) inviati.set(x, { id: riga.id, foto: f });
+                else { A.stato[t] = A.stato[t].filter((y) => y !== x); toast("Un collega l'ha appena eliminato."); A.vai(); } // la riga non c'è più
+              }
           }
           fallito = false; segnale("Salvato");
         } catch (e) {
@@ -330,12 +339,12 @@
       A.sostituisci(s); viste.clear();
       s.finestra = D.finestre.includes(imp[0].finestra) ? imp[0].finestra : D.finestra; s.regole = pulisciRegole(imp[0].regole); regolazioniViste = regolazioni();
       contatti.forEach(accogli);
-      s.feedback = feedback.map((r) => pulisciFeedback(r.dati)); s.azioni = azioni.map((r) => pulisciAzione(r.dati)).reverse();
-      [...s.feedback, ...s.azioni].forEach((x) => inviati.add(x));
+      const ricorda2 = (pulisci) => (r) => { const x = pulisci(r.dati); inviati.set(x, { id: r.id, foto: JSON.stringify(x) }); return x; };
+      s.feedback = feedback.map(ricorda2(pulisciFeedback)); s.azioni = azioni.map(ricorda2(pulisciAzione)).reverse();
       allinea();
       return prima !== JSON.stringify(A.stato);
     }
-    const regoleInCorso = () => [...document.querySelectorAll("#fr input")].some((i) => i.value !== i.defaultValue);
+    const regoleInCorso = () => [...document.querySelectorAll("#fr input, #fconf textarea, #faz input")].some((i) => i.value !== i.defaultValue);
     const occupato = () => dlg.open || regoleInCorso() || document.hidden || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
     async function aggiorna() {
       if (!sessione || !abilitato || occupato() || sospesi() || invio) return;
@@ -388,7 +397,7 @@
           <p>La lista è condivisa: tutti i broker autorizzati vedono e aggiornano gli stessi contatti. Le modifiche dei colleghi compaiono entro mezzo minuto.</p>
           <p>I dati sono in un database nell'Unione Europea, a Francoforte. Chi apre questa pagina senza accesso non vede nessun contatto.</p>
           <p>Inserisci solo i dati che servono per il ricontatto. Nelle note evita informazioni delicate, per esempio sulla salute.</p></section>
-        <section class="panel stack"><h2>Copia della lista</h2><p>Scarica tutti i contatti in un file che si apre con Excel e si può importare di nuovo. Contiene dati personali: conservalo in una cartella aziendale protetta.</p>
+        <section class="panel stack"><h2>Copia della lista</h2><p>Scarica tutti i contatti in un file che si apre con Excel e si può importare di nuovo. Contiene dati personali: conservalo in una cartella aziendale protetta. Feedback e motivi si esportano dalla loro pagina.</p>
           <div class="btns"><button class="btn alt" id="copialista">Scarica i contatti</button></div></section>
         <section class="panel stack"><h2>Il tuo accesso</h2><p class="muted">Sei collegato come ${esc(sessione ? sessione.email : "")}</p>
           <form class="stack" id="fp" novalidate><div class="field accesso"><label for="npass">Nuova password (almeno 12 caratteri)</label><input type="password" id="npass" autocomplete="new-password" minlength="12"></div>
@@ -413,6 +422,11 @@
       };
     }
 
-    return { allinea, modulo, importa, vistaInfo, salva, dentro: () => !!sessione && abilitato, avvia: () => (sessione ? entra() : vistaAccesso()) };
+    async function elimina(tabella, x) {
+      try { if (invio) await invio; if (inviati.has(x)) await api(`/rest/v1/${tabella}?id=eq.${inviati.get(x).id}`, "DELETE"); return true; }
+      catch (e) { guasto(e); return false; }
+    }
+
+    return { elimina, allinea, modulo, importa, vistaInfo, salva, dentro: () => !!sessione && abilitato, avvia: () => (sessione ? entra() : vistaAccesso()) };
   };
 })();
