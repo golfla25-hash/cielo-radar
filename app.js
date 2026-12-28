@@ -2,17 +2,18 @@
   "use strict";
   const D = window.CIELO_DATA;
   const KEY = "cielo-radar-v3";
+  const PILOTA = !!window.CIELO_PILOTA; // la versione pilota aggiunge accesso e lista condivisa
   const app = document.getElementById("app"), dlg = document.getElementById("dlg");
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-  /* ---------- Stato: resta nel browser di chi usa la demo ---------- */
+  /* ---------- Stato: nella demo resta nel browser, nel pilota sta nel database ---------- */
   const nuovo = (c) => ({ broker: c.broker, campione: c.campione, contatto: "", esito: "", risposta: "", minuti: "", motivo: "", note: "", oggetto: "", testo: "", scartato: false, esempio: false, storia: [] });
-  const vuoto = () => ({ finestra: D.finestra, schede: {}, feedback: [], azioni: [] });
+  const vuoto = () => ({ finestra: D.finestra, schede: {}, feedback: [], azioni: [], ...(PILOTA && { contatti: [] }) });
   let stato = vuoto(), salvabile = true;
-  try { stato = Object.assign(vuoto(), JSON.parse(localStorage.getItem(KEY))); } catch (e) { /* si parte da zero */ }
+  if (!PILOTA) try { stato = Object.assign(vuoto(), JSON.parse(localStorage.getItem(KEY))); } catch (e) { /* si parte da zero */ }
   D.contatti.forEach((c) => { stato.schede[c.id] = Object.assign(nuovo(c), stato.schede[c.id]); });
-  const salva = () => { try { localStorage.setItem(KEY, JSON.stringify(stato)); } catch (e) { salvabile = false; } };
+  const salva = () => { if (PILOTA) { PIL.salva(); return; } try { localStorage.setItem(KEY, JSON.stringify(stato)); } catch (e) { salvabile = false; } };
   const ui = { filtro: "Tutti", broker: "", cerca: "" };
 
   /* ---------- Utilità ---------- */
@@ -30,6 +31,13 @@
   const scheda = (c) => stato.schede[c.id];
   const scelte = (nome, voci, val) => `<div class="choices">${voci.map((v) => `<label><input type="radio" name="${nome}" value="${esc(v)}" ${v === val ? "checked" : ""}><span>${esc(v)}</span></label>`).join("")}</div>`;
   const scelto = (n, r) => { const i = $(`input[name=${n}]:checked`, r); return i ? i.value : ""; };
+  // Le celle che iniziano con = + - @ potrebbero diventare formule in Excel: si neutralizzano.
+  const cellaCsv = (v) => { const s = String(v); return '"' + (/^\s*[=+\-@]/.test(s) ? "'" + s : s).replaceAll('"', '""') + '"'; };
+  function scaricaFile(nome, contenuto, tipo) {
+    const url = URL.createObjectURL(new Blob([contenuto], { type: tipo }));
+    const a = document.createElement("a"); a.href = url; a.download = nome; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   const opzioni = (voci, val) => voci.map((v) => `<option ${v === val ? "selected" : ""}>${esc(v)}</option>`).join("");
   const toastEl = document.getElementById("toast");
   let timer;
@@ -50,13 +58,14 @@
     ? ["Preventivo confermato", "Modifica del volo", "Nuova richiesta", "Feedback utile", "Preventivo non confermato", "Nessuna risposta"]
     : ["Nuova richiesta", "Feedback utile", "Non interessato", "Nessuna risposta"];
   const P = D.priorita;
+  const traGiorni = (c) => { const g = c.partenza ? giorni(c.partenza, D.oggi) : -1; return g < 0 ? Infinity : g; }; // partenza assente o passata: non è urgente
   const alta = (c) => c.contattabile && (c.preventivo
-    ? c.attesa >= P.preventivoGiorni || giorni(c.partenza, D.oggi) <= P.partenzaGiorni
+    ? c.attesa >= P.preventivoGiorni || traGiorni(c) <= P.partenzaGiorni
     : c.mesi >= P.inattivoMesi || c.stagionale);
   const perche = (c) => c.preventivo ? `Preventivo senza risposta da ${c.attesa} giorni` : `Non vola da ${c.mesi} mesi`;
   const dettaglioPerche = (c) => c.preventivo
-    ? (giorni(c.partenza, D.oggi) <= P.partenzaGiorni ? `Parte tra ${giorni(c.partenza, D.oggi)} giorni, ${c.tratta}` : c.tratta)
-    : (c.stagionale ? "Di solito viaggia in questo periodo" : `Ultima tratta: ${c.ultimaTratta}`);
+    ? (traGiorni(c) <= P.partenzaGiorni ? `Parte tra ${traGiorni(c)} giorni, ${c.tratta}` : c.tratta)
+    : (c.stagionale ? "Di solito viaggia in questo periodo" : c.ultimaTratta ? `Ultima tratta: ${c.ultimaTratta}` : "");
   const verifica = (r) => piu(r.contatto, stato.finestra);
   const daSeguire = (r) => !!r.contatto && !r.esito && !r.scartato && giorni(D.oggi, r.contatto) >= stato.finestra;
   const nuovoAlert = (r) => !r.contatto && !r.scartato;
@@ -69,16 +78,17 @@
     "Clienti inattivi": (c) => !c.preventivo,
     "Preventivi in sospeso": (c) => c.preventivo,
     "Follow-up da fare": (c) => daSeguire(scheda(c)),
-    "Campione test": (c) => scheda(c).campione
+    "Campione": (c) => scheda(c).campione
   };
 
+  const firma = (c) => scheda(c).broker === "Da assegnare" ? "[il tuo nome]" : scheda(c).broker;
   function bozza(c) {
     return c.preventivo ? {
       oggetto: `Il vostro volo ${c.tratta}`,
-      testo: `Buongiorno,\n\nvi scrivo per il preventivo ${c.codice}, volo ${c.tratta} del ${breve(c.partenza)} per ${c.passeggeri} passeggeri.\n\nLa proposta va ancora bene? Se orario, aereo o importo non sono quelli giusti, ditemi cosa preferite e preparo un'alternativa.\n\nUn cordiale saluto,\n${scheda(c).broker}\nCielo Aviation`
+      testo: `Buongiorno,\n\nvi scrivo per il preventivo${c.codice ? ` ${c.codice},` : " del"} volo ${c.tratta}${c.partenza ? ` del ${breve(c.partenza)}` : ""}${c.passeggeri ? ` per ${c.passeggeri} passeggeri` : ""}.\n\nLa proposta va ancora bene? Se orario, aereo o importo non sono quelli giusti, ditemi cosa preferite e preparo un'alternativa.\n\nUn cordiale saluto,\n${firma(c)}\nCielo Aviation`
     } : {
       oggetto: "I vostri prossimi voli",
-      testo: `Buongiorno,\n\nl'ultima volta abbiamo volato insieme sulla tratta ${c.ultimaTratta}, il ${data(c.ultimoVolo)}.\n\n${c.stagionale ? "So che di solito viaggiate in questo periodo. " : ""}Avete già in mente qualche spostamento per i prossimi mesi? Con date e destinazione vi preparo una proposta partendo da come avete volato finora.\n\nUn cordiale saluto,\n${scheda(c).broker}\nCielo Aviation`
+      testo: `Buongiorno,\n\nl'ultima volta abbiamo volato insieme ${c.ultimaTratta ? `sulla tratta ${c.ultimaTratta}, ` : ""}il ${data(c.ultimoVolo)}.\n\n${c.stagionale ? "So che di solito viaggiate in questo periodo. " : ""}Avete già in mente qualche spostamento per i prossimi mesi? Con date e destinazione vi preparo una proposta partendo da come avete volato finora.\n\nUn cordiale saluto,\n${firma(c)}\nCielo Aviation`
     };
   }
 
@@ -92,8 +102,10 @@
     const prev = D.contatti.filter((c) => c.preventivo).map(scheda), inatt = D.contatti.filter((c) => !c.preventivo).map(scheda);
     const motivi = { ...D.storicoMotivi };
     prev.forEach((r) => { if (r.esito === "Preventivo non confermato") motivi[r.motivo]++; });
-    const mesi = D.storicoFeedback.map((f) => ({ ...f, aree: [...f.aree] })), u = mesi[mesi.length - 1];
+    const mesi = D.storicoFeedback.map((f) => ({ ...f, aree: [...f.aree] }));
     stato.feedback.forEach((f) => {
+      const u = PILOTA ? mesi.find((m) => f.data.startsWith(m.mese)) : mesi[mesi.length - 1];
+      if (!u) return; // più vecchio di sei mesi
       const media = (v, x) => (v * u.n + x) / (u.n + 1);
       u.voto = media(u.voto, f.voto); u.aree = u.aree.map((v, i) => media(v, f.aree[i])); u.n++;
     });
@@ -107,17 +119,17 @@
       riattivati: inatt.filter((r) => r.esito === "Nuova richiesta").length,
       inattContattati: inatt.filter((r) => r.contatto).length,
       gestiti: [...prev, ...inatt].filter((r) => !nuovoAlert(r)).length,
-      motivi, mesi, n, aree: D.aree.map((_, i) => mesi.reduce((t, m) => t + m.aree[i] * m.n, 0) / n)
+      motivi, mesi, n, aree: D.aree.map((_, i) => mesi.reduce((t, m) => t + m.aree[i] * m.n, 0) / (n || 1))
     };
   }
 
   /* ---------- Pagina Radar ---------- */
-  const PIEDE = `<footer class="wrap">Progetto universitario del Team 3. Clienti e numeri sono inventati.</footer>`;
+  const PIEDE = `<footer class="wrap">${PILOTA ? "Progetto universitario del Team 3 con Cielo Aviation. Versione pilota." : "Progetto universitario del Team 3. Clienti e numeri sono inventati."}</footer>`;
 
   function vistaRadar() {
     app.innerHTML = `
       <section class="hero"><div class="wrap"><div><h1>Customer Reactivation Radar</h1><p>Individua chi ricontattare, riparti dallo storico e registra l'esito.</p></div>
-        <button class="btn light" id="esporta">Esporta test CSV</button></div></section>
+        ${PILOTA ? `<div class="btns"><button class="btn light" id="aggiungi">Aggiungi contatto</button><button class="btn scuro" id="importa">Importa contatti</button></div>` : `<button class="btn light" id="esporta">Esporta CSV</button>`}</div></section>
       <div class="wrap">
         <div class="strip up" id="conti"></div>
         <section class="panel" aria-labelledby="hl">
@@ -130,7 +142,7 @@
         </section>
         <section class="panel stack" id="test" aria-labelledby="ht"></section>
       </div>${PIEDE}`;
-    $("#esporta").onclick = apriCsv;
+    if (PILOTA) { $("#aggiungi").onclick = () => PIL.modulo(); $("#importa").onclick = PIL.importa; } else $("#esporta").onclick = apriCsv;
     $("#cerca").oninput = (e) => { ui.cerca = e.target.value; lista(); };
     $("#fbroker").onchange = (e) => { ui.broker = e.target.value; lista(); };
     aggiorna();
@@ -156,12 +168,13 @@
     $$("[data-filtro]").forEach((b) => b.onclick = () => { ui.filtro = b.dataset.filtro; lista(); $(`[data-filtro="${ui.filtro}"]`).focus(); });
     $("#quanti").textContent = `${righe.length} di ${D.contatti.length} contatti, i più urgenti in alto`;
     $("#righe").innerHTML = righe.map((c) => { const r = scheda(c); return `<tr>
-      <td><button class="name" data-id="${c.id}">${esc(c.nome)}</button><small>${c.preventivo ? `Preventivo ${c.codice}` : "Cliente inattivo"}</small></td>
+      <td><button class="name" data-id="${c.id}">${esc(c.nome)}</button><small>${c.preventivo ? `Preventivo ${esc(c.codice)}` : "Cliente inattivo"}</small></td>
       <td>${perche(c)}<small>${esc(dettaglioPerche(c))}</small></td>
       <td>${c.contattabile ? `<span class="tag ${alta(c) ? "alta" : ""}">${alta(c) ? "Alta" : "Media"}</span>` : `<span class="tag">Bloccato</span>`}</td>
       <td>${tagStato(r)}${r.contatto && !r.esito && !daSeguire(r) ? `<small>Verifica dal ${breve(verifica(r))}</small>` : ""}</td>
       <td>${esc(r.broker)}</td><td><button class="open" data-id="${c.id}" aria-label="Apri scheda ${esc(c.nome)}">Apri scheda</button></td></tr>`; }).join("");
     $("#vuoto").hidden = !!righe.length;
+    $("#vuoto").textContent = D.contatti.length ? "Nessun contatto corrisponde ai filtri." : "La lista è vuota. Aggiungi un contatto o importa un file per cominciare.";
     $$("#righe [data-id]").forEach((b) => b.onclick = () => apri(+b.dataset.id));
   }
 
@@ -169,22 +182,22 @@
     const n = numeri(), tot = n.pilota.length;
     const cella = (t, v, s) => `<div><span>${t}</span><b>${v}</b><small>${s}</small></div>`;
     const esempio = Object.values(stato.schede).some((r) => r.esempio);
-    $("#test").innerHTML = `<div class="phead" style="margin:0"><div><h2 id="ht">Test pilota</h2><p class="muted">Due broker, ${tot} contatti. Ipotesi: almeno 15% di risposte utili, meno di 10 minuti per contatto.</p></div>
+    $("#test").innerHTML = `<div class="phead" style="margin:0"><div><h2 id="ht">Andamento dei ricontatti</h2><p class="muted">Campione di ${tot} contatti. Obiettivi: almeno 15% di risposte utili, meno di 10 minuti per contatto.</p></div>
         <label class="inline">Finestra di osservazione <select id="finestra">${D.finestre.map((g) => `<option value="${g}" ${g === stato.finestra ? "selected" : ""}>${g} giorni</option>`).join("")}</select></label></div>
       <div class="strip">${cella("Ricontatti avviati", `${n.avviati.length} / ${tot}`, n.aperti ? `${n.aperti} ancora in attesa` : "sul campione")}
         ${cella("Risposte nella finestra", n.avviati.filter(n.inFinestra).length, `entro ${stato.finestra} giorni`)}
         ${cella("Nuove richieste o modifiche", n.utili.filter((r) => r.esito !== "Feedback utile" && r.esito !== "Preventivo confermato").length, "nella finestra")}
         ${cella("Risposte utili", perc(n.utili.length, n.avviati.length), `${n.utili.length} su ${n.avviati.length} ricontatti`)}
         ${cella("Tempo per contatto", n.minuti ? `${Math.round(n.minuti)} min` : "–", "media segnata dai broker")}</div>
-      ${tot < 15 || tot > 20 ? `<p class="msg due">Il campione ha ${tot} contatti: il test ne prevede da 15 a 20.</p>` : ""}
-      ${esempio ? `<p class="msg">Stai vedendo un esempio con esiti inventati, non i risultati del pilota.</p>` : ""}
-      <div class="btns"><button class="btn alt" id="esempio">${esempio ? "Togli l'esempio" : "Carica un esempio"}</button><button class="btn alt" id="csv2">Esporta CSV</button></div>
+      ${D.contatti.length && (tot < 15 || tot > 20) ? `<p class="msg">Il campione ha ${tot} contatti: ne sono previsti da 15 a 20. Puoi includerli o toglierli dalla loro scheda.</p>` : ""}
+      ${esempio ? `<p class="msg">Stai vedendo un esempio con esiti inventati, non risultati veri.</p>` : ""}
+      <div class="btns">${PILOTA ? "" : `<button class="btn alt" id="esempio">${esempio ? "Togli l'esempio" : "Carica un esempio"}</button>`}<button class="btn alt" id="csv2">Esporta CSV</button></div>
       <details><summary>Come si calcolano priorità e KPI</summary>
         <p>Priorità alta: preventivi senza risposta da almeno ${P.preventivoGiorni} giorni o con partenza entro ${P.partenzaGiorni}; clienti che non volano da almeno ${P.inattivoMesi} mesi o che di solito viaggiano in questo periodo. Prima vengono i follow-up scaduti, poi i contatti da valutare.</p>
         <p>Risposte utili: preventivi confermati, nuove richieste, modifiche al volo e feedback utili arrivati nella finestra, divisi per i ricontatti avviati. Il valore è provvisorio finché ci sono contatti in attesa.</p></details>`;
     $("#finestra").onchange = (e) => { stato.finestra = +e.target.value; salva(); aggiorna(); $("#finestra").focus(); };
     $("#csv2").onclick = apriCsv;
-    $("#esempio").onclick = () => {
+    if (!PILOTA) $("#esempio").onclick = () => {
       if (esempio) D.contatti.forEach((c) => { if (scheda(c).esempio) stato.schede[c.id] = nuovo(c); });
       else Object.entries(D.esempio).forEach(([id, e]) => {
         const r = stato.schede[id];
@@ -202,7 +215,7 @@
   const testata = (titolo, sotto) => `<div class="dhead"><div><h2 id="dtitle" tabindex="-1">${esc(titolo)}</h2><p>${esc(sotto)}</p></div><button class="btn light" id="chiudi">Chiudi</button></div>`;
   function mostra(html, piccolo) {
     dlg.className = piccolo ? "piccolo" : "";
-    dlg.innerHTML = html;
+    dlg.innerHTML = html; delete dlg.dataset.id;
     $("#chiudi").onclick = () => dlg.close();
     if (!dlg.open) dlg.showModal();
     $("#dtitle").focus({ preventScroll: true });
@@ -220,11 +233,11 @@
     if (r.scartato) {
       lavoro = `<div class="stack"><h3>Non ricontattato</h3><p class="msg">Tolto dalla lista${r.motivo ? `. Motivo: ${esc(r.motivo)}` : ""}.${r.note ? ` ${esc(r.note)}` : ""}</p><div class="btns"><button class="btn alt" id="ripristina">Rimetti in lista</button></div></div>`;
     } else if (!c.contattabile) {
-      lavoro = `<div class="stack"><h3>Ricontatto bloccato</h3><p class="msg due">Questo cliente ha chiesto di non ricevere proposte commerciali.</p><div class="btns"><button class="btn alt" id="togli">Togli dalla lista</button></div></div>`;
+      lavoro = `<div class="stack"><h3>Ricontatto bloccato</h3><p class="msg due">${PILOTA ? "Non risulta il consenso del cliente a essere ricontattato. Se lo ha dato, segnalo in Modifica contatto." : "Questo cliente ha chiesto di non ricevere proposte commerciali."}</p><div class="btns"><button class="btn alt" id="togli">Togli dalla lista</button></div></div>`;
     } else if (!r.contatto) {
       lavoro = `<div class="stack"><h3>Scrivi al cliente</h3>${email}
           <div class="btns"><button class="btn" id="copia">Copia email</button><button class="btn alt" id="registra">Registra ricontatto</button><button class="btn alt" id="scarta">Non ricontattare</button></div>
-          <p class="small muted">Copia l'email, inviala dalla tua posta e poi registra il ricontatto. La demo non invia messaggi.</p>
+          <p class="small muted">Copia l'email, inviala dalla tua posta e poi registra il ricontatto. ${PILOTA ? "Il Radar" : "La demo"} non invia messaggi.</p>
           <form id="fscarta" class="stack" hidden novalidate>${motivo("Perché non lo ricontatti?")}<p class="error" role="alert" hidden></p><div class="btns"><button class="btn">Conferma</button></div></form></div>`;
     } else {
       lavoro = `<form class="stack" id="fesito" novalidate><h3>Registra l'esito</h3>
@@ -241,13 +254,15 @@
     }
     mostra(`${testata(c.nome, perche(c))}<div class="dbody"><aside class="side">
         <div class="btns"><span class="tag ${alta(c) ? "alta" : ""}">${c.contattabile ? `Priorità ${alta(c) ? "alta" : "media"}` : "Bloccato"}</span>${tagStato(r)}</div>
-        <dl>${c.preventivo ? voce(`Preventivo ${c.codice}`, `${euro(c.importo)}, inviato il ${data(c.inviato)}`) + voce("Volo richiesto", `${esc(c.tratta)}, ${data(c.partenza)}, ${c.passeggeri} passeggeri`) : c.stagionale ? voce("Abitudini", "Di solito viaggia in questo periodo") : ""}
-          ${voce("Ultimo volo", `${esc(c.ultimaTratta)}, ${data(c.ultimoVolo)}`)}${voce("Voli fatti con Cielo", c.voli)}</dl>
+        <dl>${c.preventivo ? voce(`Preventivo ${esc(c.codice)}`, `${c.importo ? `${euro(c.importo)}, ` : ""}inviato il ${data(c.inviato)}`) + voce("Volo richiesto", [esc(c.tratta), c.partenza && data(c.partenza), c.passeggeri && `${c.passeggeri} passeggeri`].filter(Boolean).join(", ")) : c.stagionale ? voce("Abitudini", "Di solito viaggia in questo periodo") : ""}
+          ${c.ultimoVolo ? voce("Ultimo volo", `${c.ultimaTratta ? `${esc(c.ultimaTratta)}, ` : ""}${data(c.ultimoVolo)}`) : ""}${c.voli ? voce("Voli fatti con Cielo", c.voli) : ""}${c.email ? voce("Email", esc(c.email)) : ""}</dl>
+        ${PILOTA ? `<div class="btns"><button class="btn alt" id="modifica">Modifica contatto</button></div>` : ""}
         <div class="field"><label for="sbroker">Broker assegnato</label><select id="sbroker">${opzioni(D.brokers, r.broker)}</select></div>
-        <label class="check"><input type="checkbox" id="campione" ${r.campione ? "checked" : ""}> Includi nel test pilota</label>
+        <label class="check"><input type="checkbox" id="campione" ${r.campione ? "checked" : ""}> Includi nel campione</label>
         <div class="stack"><h3>Storico</h3><ul class="hist">${r.storia.length ? r.storia.map((s) => `<li><span class="muted">${data(s.quando)}</span><br>${esc(s.cosa)}</li>`).join("") : `<li class="muted">Ancora nessun ricontatto.</li>`}</ul></div>
       </aside><div class="work">${lavoro}</div></div>`);
 
+    dlg.dataset.id = id;
     const su = (sel, ev, fn) => { const el = $(sel, dlg); if (el) el[ev] = fn; };
     const scrivi = (cosa, msg) => { if (cosa) r.storia.unshift({ quando: D.oggi, cosa }); salva(); aggiorna(); apri(id); dlg.scrollTop = 0; toast(salvabile ? msg : msg + ". Il browser non permette di salvare dopo la chiusura."); };
     const errore = (f, t) => { const p = $(".error", f); p.textContent = t; p.hidden = false; };
@@ -257,6 +272,7 @@
       // La firma segue il broker finché il testo non è stato personalizzato.
       r.broker = e.target.value; scrivi("Assegnato a " + r.broker, "Broker aggiornato"); $("#sbroker").focus();
     });
+    su("#modifica", "onclick", () => PIL.modulo(id));
     su("#campione", "onchange", (e) => { r.campione = e.target.checked; salva(); aggiorna(); });
     su("#oggetto", "oninput", (e) => { r.oggetto = e.target.value; salva(); });
     su("#testo", "oninput", (e) => { r.testo = e.target.value; salva(); });
@@ -299,34 +315,31 @@
 
   /* ---------- CSV ---------- */
   function apriCsv() {
-    // Le celle che iniziano con = + - @ potrebbero diventare formule in Excel: si neutralizzano.
-    const cella = (v) => { const s = String(v); return '"' + (/^\s*[=+\-@]/.test(s) ? "'" + s : s).replaceAll('"', '""') + '"'; };
     const righe = [["ID", "Cliente", "Segmento", "Broker", "Primo ricontatto", "Verifica dal", "Stato", "Risposta", "Motivo", "Minuti", "Finestra (giorni)", "Risposta utile nella finestra", "Note", "Origine"]];
     D.contatti.filter((c) => scheda(c).campione).forEach((c) => {
       const r = scheda(c);
       righe.push([c.id, c.nome, c.preventivo ? "Preventivo in sospeso" : "Cliente inattivo", r.broker, r.contatto, r.contatto ? verifica(r) : "", nomeStato(r), r.risposta, r.motivo, r.minuti, stato.finestra,
-        UTILI.includes(r.esito) && giorni(r.risposta, r.contatto) <= stato.finestra ? "Sì" : "No", r.note, r.esempio ? "Esempio inventato" : "Inserito nella demo"]);
+        UTILI.includes(r.esito) && giorni(r.risposta, r.contatto) <= stato.finestra ? "Sì" : "No", r.note, r.esempio ? "Esempio inventato" : PILOTA ? "Pilota" : "Inserito nella demo"]);
     });
-    const csv = righe.map((x) => x.map(cella).join(";")).join("\r\n");
+    const csv = righe.map((x) => x.map(cellaCsv).join(";")).join("\r\n");
     // Dentro un riquadro (per esempio l'anteprima di Claude) il browser blocca i download: resta la copia.
     const incorniciata = window.self !== window.top;
-    mostra(`${testata("Esporta il test pilota", `${righe.length - 1} contatti del campione`)}<div class="work"><div class="stack">
+    mostra(`${testata("Esporta i ricontatti", `${righe.length - 1} contatti del campione`)}<div class="work"><div class="stack">
       <div class="field"><label for="csv">Contenuto del CSV</label><textarea id="csv" readonly>${esc(csv)}</textarea></div>
       <div class="btns">${incorniciata ? "" : `<button class="btn" id="scarica">Scarica CSV</button>`}<button class="btn ${incorniciata ? "" : "alt"}" id="copiacsv">Copia</button></div>
       ${incorniciata ? `<p class="small muted">In questa anteprima il download è bloccato: copia il testo e incollalo in un foglio.</p>` : ""}</div></div>`, true);
     $("#copiacsv").onclick = () => copia($("#csv"), "CSV copiato");
-    if (!incorniciata) $("#scarica").onclick = () => {
-      const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
-      const a = document.createElement("a"); a.href = url; a.download = "cielo-radar-test-pilota.csv"; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    };
+    if (!incorniciata) $("#scarica").onclick = () => scaricaFile("cielo-radar-ricontatti.csv", "\ufeff" + csv, "text/csv;charset=utf-8");
   }
 
   /* ---------- Feedback e motivi ---------- */
   function torta(m) {
-    const tot = D.motivi.reduce((t, k) => t + m[k], 0), C = 2 * Math.PI * 70;
+    const tot = D.motivi.reduce((t, k) => t + m[k], 0);
+    if (!tot) return `<p class="muted">Ancora nessun motivo registrato. Compaiono qui quando un preventivo non viene confermato.</p>`;
+    const C = 2 * Math.PI * 70;
     let da = 0;
     const archi = D.motivi.map((k, i) => {
+      if (!m[k]) return "";
       const l = (m[k] / tot) * C, el = `<circle cx="100" cy="100" r="70" fill="none" stroke="var(--s${i + 1})" stroke-width="34" stroke-dasharray="${Math.max(l - 2, 1)} ${C}" stroke-dashoffset="${-da}" transform="rotate(-90 100 100)" data-tip="${esc(k)}: ${m[k]} (${perc(m[k], tot)})"/>`;
       da += l; return el;
     }).join("");
@@ -338,28 +351,28 @@
     const x = (i) => l + 24 + (i * (W - l - r - 48)) / (mesi.length - 1), y = (v) => t + ((5 - v) * (H - t - b)) / 4;
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Voto medio per mese, valori nella tabella sotto">
       ${[1, 2, 3, 4, 5].map((v) => `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${l - 10}" y="${y(v) + 4}" text-anchor="end" font-size="13" fill="var(--ink2)">${v}</text>`).join("")}
-      <polyline points="${mesi.map((m, i) => `${x(i)},${y(m.voto)}`).join(" ")}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>
-      ${mesi.map((m, i) => `<circle cx="${x(i)}" cy="${y(m.voto)}" r="5" fill="var(--s1)" stroke="#fff" stroke-width="2"/><text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="13" fill="var(--ink2)">${mese(m.mese)}</text>
-        <rect x="${x(i) - 25}" y="${t}" width="50" height="${H - t - b}" fill="transparent" data-tip="${mese(m.mese)}: ${dec(m.voto)} su 5 (${m.n} risposte)"/>`).join("")}
-      ${[0, mesi.length - 1].map((i) => `<text x="${x(i)}" y="${y(mesi[i].voto) - 12}" text-anchor="middle" font-size="14" font-weight="600" fill="var(--ink)">${dec(mesi[i].voto)}</text>`).join("")}</svg>`;
+      <polyline points="${mesi.map((m, i) => (m.n ? `${x(i)},${y(m.voto)}` : "")).join(" ")}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>
+      ${mesi.map((m, i) => `${m.n ? `<circle cx="${x(i)}" cy="${y(m.voto)}" r="5" fill="var(--s1)" stroke="#fff" stroke-width="2"/>` : ""}<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="13" fill="var(--ink2)">${mese(m.mese)}</text>
+        <rect x="${x(i) - 25}" y="${t}" width="50" height="${H - t - b}" fill="transparent" data-tip="${mese(m.mese)}: ${m.n ? `${dec(m.voto)} su 5 (${m.n} risposte)` : "nessuna risposta"}"/>`).join("")}
+      ${[...new Set([mesi.findIndex((m) => m.n), mesi.findLastIndex((m) => m.n)])].filter((i) => i >= 0).map((i) => `<text x="${x(i)}" y="${y(mesi[i].voto) - 12}" text-anchor="middle" font-size="14" font-weight="600" fill="var(--ink)">${dec(mesi[i].voto)}</text>`).join("")}</svg>`;
   }
 
   function vistaFeedback() {
     const n = numeri(), liberi = D.voli.filter((v) => !stato.feedback.some((f) => f.volo === v.id));
     const cella = (t, v, s, o) => `<div><span>${t}</span><b>${v}</b><small>${s}</small><small>${o}</small></div>`;
     app.innerHTML = `<div class="wrap"><div class="plain phead" style="margin-bottom:24px"><div><h1>Feedback e motivi</h1><p>Perché i clienti non confermano e come è andato il volo. Le risposte restano in azienda e guidano l'offerta successiva.</p></div>
-        <button class="btn" id="questionario" ${liberi.length ? "" : "disabled hidden"}>Prova il questionario post-volo</button></div>
+        <button class="btn" id="questionario" ${PILOTA || liberi.length ? "" : "disabled hidden"}>${PILOTA ? "Registra un questionario" : "Prova il questionario post-volo"}</button></div>
       <div class="strip" role="group" aria-label="I quattro KPI">
         ${cella("Preventivi recuperati", perc(n.prevConfermati, n.prevContattati), `${n.prevConfermati} su ${n.prevContattati} ricontattati`, "Obiettivo da fissare con Cielo")}
-        ${cella("Clienti riattivati", n.riattivati, `su ${n.inattContattati} ricontattati`, "Ipotesi: almeno 2 nel pilota")}
+        ${cella("Clienti riattivati", n.riattivati, `su ${n.inattContattati} ricontattati`, "Ipotesi: almeno 2")}
         ${cella("Adozione dei broker", perc(n.gestiti, D.contatti.length), `${n.gestiti} segnalazioni gestite su ${D.contatti.length}`, "Ipotesi: almeno 70%")}
         ${cella("Azioni decise", stato.azioni.length, "a partire dai grafici", "Ipotesi: almeno 2")}</div>
       <div class="grid">
-        <section class="panel"><div><h2>Perché non confermano</h2><p class="muted small">Storico simulato più gli esiti registrati nel Radar</p></div>${torta(n.motivi)}</section>
+        <section class="panel"><div><h2>Perché non confermano</h2><p class="muted small">${PILOTA ? "Dagli esiti registrati nel Radar" : "Storico simulato più gli esiti registrati nel Radar"}</p></div>${torta(n.motivi)}</section>
         <section class="panel"><div><h2>Soddisfazione per area</h2><p class="muted small">Voto medio da 1 a 5, ${n.n} risposte in sei mesi</p></div>
-          ${D.aree.map((k, i) => `<div class="hbar"><span>${esc(k)}</span><div class="track" data-tip="${esc(k)}: ${dec(n.aree[i])} su 5"><i style="width:${(n.aree[i] / 5) * 100}%"></i></div><b>${dec(n.aree[i])}</b></div>`).join("")}</section>
-        <section class="panel wide"><div><h2>Soddisfazione mese per mese</h2><p class="muted small">Voto complessivo medio da 1 a 5</p></div>${linea(n.mesi)}
-          <details><summary>Vedi i numeri</summary><table class="nums"><thead><tr><th scope="col">Mese</th><th scope="col">Voto</th><th scope="col">Risposte</th></tr></thead><tbody>${n.mesi.map((m) => `<tr><th scope="row">${mese(m.mese)}</th><td>${dec(m.voto)}</td><td>${m.n}</td></tr>`).join("")}</tbody></table></details></section>
+          ${!n.n ? `<p class="muted">Ancora nessuna risposta. Registra il primo questionario.</p>` : D.aree.map((k, i) => `<div class="hbar"><span>${esc(k)}</span><div class="track" data-tip="${esc(k)}: ${dec(n.aree[i])} su 5"><i style="width:${(n.aree[i] / 5) * 100}%"></i></div><b>${dec(n.aree[i])}</b></div>`).join("")}</section>
+        <section class="panel wide"><div><h2>Soddisfazione mese per mese</h2><p class="muted small">Voto complessivo medio da 1 a 5</p></div>${!n.n ? `<p class="muted">Ancora nessuna risposta.</p>` : linea(n.mesi) + `
+          <details><summary>Vedi i numeri</summary><table class="nums"><thead><tr><th scope="col">Mese</th><th scope="col">Voto</th><th scope="col">Risposte</th></tr></thead><tbody>${n.mesi.map((m) => `<tr><th scope="row">${mese(m.mese)}</th><td>${m.n ? dec(m.voto) : "–"}</td><td>${m.n}</td></tr>`).join("")}</tbody></table></details>`}</section>
         <section class="panel wide"><div><h2>Cosa cambiamo</h2><p class="muted small">Le azioni che il Marketing decide leggendo i grafici</p></div>
           <ul class="actions">${stato.azioni.length ? stato.azioni.map((a) => `<li>${esc(a.testo)} <span class="small muted">(da ${esc(a.da.toLowerCase())}, ${data(a.data)})</span></li>`).join("") : `<li class="muted">Ancora nessuna azione. Esempio: proporre un aereo più piccolo quando il motivo è il prezzo.</li>`}</ul>
           <form class="addrow" id="fa"><div class="field"><label for="atesto">Nuova azione</label><input type="text" id="atesto" maxlength="160" required></div>
@@ -377,8 +390,8 @@
 
   function questionario(liberi) {
     const voti = (nome, testo) => `<fieldset class="rate"><legend>${testo}</legend>${scelte(nome, ["1", "2", "3", "4", "5"])}</fieldset>`;
-    mostra(`${testata("Com'è andato il volo?", "Il questionario che riceve il cliente")}<div class="work"><form class="stack" id="ff" novalidate>
-      <div class="field"><label for="volo">Volo</label><select id="volo">${liberi.map((v) => `<option value="${v.id}">${esc(v.cliente)}, ${esc(v.tratta)}</option>`).join("")}</select></div>
+    mostra(`${testata("Com'è andato il volo?", PILOTA ? "Riporta le risposte del cliente" : "Il questionario che riceve il cliente")}<div class="work"><form class="stack" id="ff" novalidate>
+      <div class="field"><label for="volo">Volo</label>${PILOTA ? `<input type="text" id="volo" maxlength="160" placeholder="Per esempio Milano – Nizza, 12 gennaio">` : `<select id="volo">${liberi.map((v) => `<option value="${v.id}">${esc(v.cliente)}, ${esc(v.tratta)}</option>`).join("")}</select>`}</div>
       <p class="small muted">Da 1 (per niente soddisfatto) a 5 (molto soddisfatto)</p>
       ${voti("voto", "Voto complessivo")}${D.aree.map((x, i) => voti("area" + i, x)).join("")}
       <div class="field"><label for="fcomm">Commento (facoltativo)</label><textarea id="fcomm" maxlength="400"></textarea></div>
@@ -389,20 +402,21 @@
       e.preventDefault();
       const v = ["voto", ...D.aree.map((_, i) => "area" + i)].map((x) => +scelto(x, f));
       if (v.includes(0)) { const p = $(".error", f); p.textContent = "Dai un voto a tutte le voci."; p.hidden = false; return; }
-      stato.feedback.push({ volo: $("#volo").value, voto: v[0], aree: v.slice(1), commento: $("#fcomm").value.trim() });
+      stato.feedback.push({ volo: $("#volo").value.trim(), data: D.oggi, voto: v[0], aree: v.slice(1), commento: $("#fcomm").value.trim() });
       salva(); dlg.close(); vistaFeedback(); toast("Risposte aggiunte ai grafici");
     };
   }
 
   /* ---------- Info ---------- */
   function vistaInfo() {
+    if (PILOTA) { PIL.vistaInfo(PIEDE); return; }
     const r = (a, b, c) => `<tr><th scope="row">${a}</th><td>${b}</td><td class="muted">${c}</td></tr>`;
     app.innerHTML = `<div class="wrap"><div class="plain"><h1>Cosa funziona e cosa è simulato</h1><p>La demo serve a provare il processo, non a gestire clienti veri.</p></div>
       <section class="panel"><table class="info"><thead><tr><th scope="col">Parte</th><th scope="col">Funziona nella demo</th><th scope="col">Simulato o escluso</th></tr></thead><tbody>
         ${r("Lista del Radar", "Priorità, filtri, ricerca e follow-up sono calcolati davvero.", "I 25 contatti sono inventati e non c'è collegamento al CRM.")}
         ${r("Email", "Il broker modifica e copia il testo.", "La bozza parte da un modello fisso. L'invio è manuale.")}
         ${r("Consenso", "Chi non vuole proposte è bloccato.", "È un dato di prova, non una gestione GDPR completa.")}
-        ${r("Test pilota", "I KPI si aggiornano con gli esiti e si esportano in CSV.", "Il pilota non è ancora stato eseguito: ogni valore viene dalla demo.")}
+        ${r("Andamento dei ricontatti", "I KPI si aggiornano con gli esiti e si esportano in CSV.", "Ogni valore viene dalla demo, non da un test con clienti veri.")}
         ${r("Grafici", "Motivi e voti registrati entrano nei grafici.", "Lo storico di partenza è inventato.")}
       </tbody></table></section>
       <section class="panel stack"><h2>Ricomincia da capo</h2><p class="muted">Cancella tutto quello che hai inserito in questo browser.</p><div class="btns"><button class="btn alt" id="azzera">Azzera la demo</button></div></section></div>${PIEDE}`;
@@ -412,6 +426,7 @@
   /* ---------- Navigazione ---------- */
   const viste = { radar: vistaRadar, test: vistaRadar, feedback: vistaFeedback, info: vistaInfo };
   function vai() {
+    if (PILOTA && !PIL.dentro()) return;
     const v = viste[location.hash.slice(1)] ? location.hash.slice(1) : "radar";
     if (dlg.open) dlg.close();
     $$("nav a").forEach((a) => a.hash === "#" + v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
@@ -429,5 +444,10 @@
     tip.style.left = Math.max(8, Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8)) + "px";
     tip.style.top = Math.max(8, e.clientY - 40) + "px";
   });
-  vai();
+  const PIL = PILOTA && window.CIELO_PILOTA({
+    app, dlg, $, esc, mostra, testata, toast, scaricaFile, cellaCsv, scelte, nuovo, vuoto, apri, vai,
+    get stato() { return stato; }, sostituisci(s) { stato = s; },
+    rifai() { PIL.allinea(); if ($("#righe")) vistaRadar(); else if (dlg.open === false) vai(); }
+  });
+  if (PILOTA) PIL.avvia(); else vai();
 })();
