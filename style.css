@@ -158,8 +158,6 @@ input[type=file] { padding: 8px; }
 .schede button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 14px; font-weight: 600; font-size: .9375rem; color: var(--ink2); cursor: pointer; white-space: nowrap; flex: none; }
 .schede button:hover { color: var(--ink); } .schede button[aria-current] { color: var(--ink); border-color: var(--blue); }
 .schede :focus-visible { outline-offset: -3px; }
-#voce { display: flex; align-items: center; justify-content: space-between; gap: 20px 32px; flex-wrap: wrap; }
-#voce dl { grid-auto-flow: column; gap: 32px; } #voce dd { font-size: 1.0625rem; }
 .voci { display: grid; gap: 12px; } .voci .hbar { grid-template-columns: 1fr auto; gap: 5px 12px; } .voci .track { grid-column: 1 / -1; height: 8px; background: #e9f2ed; } .voci .track i { background: linear-gradient(90deg, var(--f1), var(--f2)); }
 .motivi { display: grid; gap: 2px; }
 #commerciali { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
@@ -219,6 +217,6 @@ footer { padding: 28px 0 40px; color: var(--ink2); font-size: .875rem; }
   .dhead, .side, .work { padding-inline: 16px; }
   .cols, .cols.due, .donut, .addrow { grid-template-columns: minmax(0, 1fr); } .donut svg { max-width: 190px; margin: auto; }
   .info thead { display: none; } .info tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); } .info th, .info td { display: block; border: 0; padding: 2px 0; }
-  #voce dl { grid-auto-flow: row; gap: 10px; } .voti { grid-template-columns: 1fr 1fr; }
+  .voti { grid-template-columns: 1fr 1fr; }
   .risp thead { display: none; } .risp tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); } .risp td { display: block; border: 0; padding: 2px 0; }
 }

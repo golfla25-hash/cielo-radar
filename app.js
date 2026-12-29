@@ -141,7 +141,6 @@
       <div class="wrap">
         <div class="strip up" id="conti"></div>
         <section class="panel stack" id="alert" aria-labelledby="ha"></section>
-        <section class="panel" id="voce" aria-labelledby="hv"></section>
         <section class="panel" aria-labelledby="hl">
           <div class="phead"><div><h2 id="hl">Contatti prioritari</h2><p class="muted" id="quanti"></p></div>
             <div class="tools"><input type="search" id="cerca" placeholder="Cerca cliente o tratta" aria-label="Cerca cliente o tratta" value="${esc(ui.cerca)}">
@@ -169,7 +168,7 @@
       + cella("Tutti", "Da valutare", tutte.filter(nuovoAlert).length)
       + cella("Follow-up da fare", "Follow-up da fare", tutte.filter(daSeguire).length);
     $$("#conti [data-f]").forEach((b) => b.onclick = () => { ui.filtro = b.dataset.f; ui.classe = $("#fclasse").value = ""; lista(); $("#hl").scrollIntoView({ block: "start" }); });
-    pannelloAlert(); AV.riga($("#novita")); AV.campana(); FB.riepilogo($("#voce")); lista(); test();
+    pannelloAlert(); AV.riga($("#novita")); AV.campana(); lista(); test();
   }
 
   /* ---------- Alert in base alla priorità del cliente ---------- */

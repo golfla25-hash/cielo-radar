@@ -306,14 +306,6 @@ window.CIELO_FEEDBACK = (A) => {
   }
 
   /* ---------- Collegamenti con il Radar ---------- */
-  function riepilogo(el) {
-    const p = ui.periodo; ui.periodo = "6";
-    const s = conti(periodo()); ui.periodo = p;
-    const max = Math.max(...s.motivi), k = s.motivi.indexOf(max);
-    el.innerHTML = `<div><h2 id="hv">Cosa dicono i clienti</h2><p class="muted">Ultimi 6 mesi</p></div>
-      <dl><div><dt>Soddisfazione dopo il volo</dt><dd>${s.voto == null ? "Nessun feedback" : `${dec(s.voto)} su 10`}</dd></div><div><dt>Primo motivo di mancata conferma</dt><dd>${max ? `${esc(D.motivi[k])} (${perc(max, s.prev.length)})` : "Nessun motivo"}</dd></div></dl>
-      <a class="btn alt" href="#feedback" style="text-decoration:none">Vedi feedback e motivi</a>`;
-  }
   // Nella scheda cliente: cosa ha già detto, da leggere prima di preparare una nuova offerta.
   function detto(c) {
     const r = tutti().filter((x) => pulito(x.cliente) === pulito(c.nome));
@@ -325,5 +317,5 @@ window.CIELO_FEEDBACK = (A) => {
       ${perso ? `<p class="msg">Per la nuova offerta: ${esc(D.consigli[D.motivi.indexOf(perso.motivo)] || "")}</p>` : ""}</div>`;
   }
 
-  return { vista, registra, riepilogo, detto };
+  return { vista, registra, detto };
 };
