@@ -332,7 +332,7 @@
       return invio;
     }
     async function leggi() {
-      const [imp, contatti, feedback, azioni] = await Promise.all(["impostazioni", "contatti", "feedback", "azioni"].map(tutte));
+      const [imp, contatti, feedback, azioni, avvisi, controlli] = await Promise.all([...["impostazioni", "contatti", "feedback", "azioni", "avvisi"].map(tutte), api("/rest/v1/controlli?select=*&order=id.desc&limit=1")]);
       abilitato = imp.length > 0;
       if (!abilitato || sospesi() || invio) return false; // nel frattempo l'utente ha modificato qualcosa: vince il salvataggio
       const prima = JSON.stringify(A.stato), s = A.vuoto();
@@ -341,6 +341,9 @@
       contatti.forEach(accogli);
       const ricorda2 = (pulisci) => (r) => { const x = pulisci(r.dati); inviati.set(x, { id: r.id, foto: JSON.stringify(x) }); return x; };
       s.feedback = feedback.map(ricorda2(pulisciFeedback)); s.azioni = azioni.map(ricorda2(pulisciAzione)).reverse();
+      s.avvisi = avvisi.map((a) => ({ id: a.id, contatto: a.contatto_id, motivo: testo(a.motivo, 200), quando: giornoLocale(a.creato_il), letto: !!a.letto_il }));
+      s.controllo = controlli[0] ? { quando: controlli[0].eseguito_il, controllati: controlli[0].controllati } : null;
+      s.destinatari = imp[0].destinatari || []; s.emailStato = imp[0].email_stato || "";
       allinea();
       return prima !== JSON.stringify(A.stato);
     }
@@ -422,11 +425,27 @@
       };
     }
 
+    /* ---------- Avvisi e controllo automatico ---------- */
+    const giornoLocale = (iso) => new Date(iso).toLocaleDateString("sv-SE");
+    async function prova(f) { try { return await f(); } catch (e) { guasto(e); return null; } }
+    const segnaLetti = (ids) => prova(async () => {
+      await api(`/rest/v1/avvisi?id=in.(${ids.join(",")})`, "PATCH", { letto_il: new Date().toISOString() });
+      A.stato.avvisi.forEach((x) => { if (ids.includes(x.id)) x.letto = true; });
+      return true;
+    });
+    const controllaOra = () => prova(async () => {
+      if (sospesi()) await spingi(); // il controllo deve vedere anche le ultime modifiche
+      const nuovi = await api("/rest/v1/rpc/controlla_ora", "POST", {});
+      await leggi();
+      return nuovi;
+    });
+    const salvaDestinatari = (lista) => prova(async () => { await api("/rest/v1/impostazioni?id=eq.1", "PATCH", { destinatari: lista }); A.stato.destinatari = lista; return true; });
+
     async function elimina(tabella, x) {
       try { if (invio) await invio; if (inviati.has(x)) await api(`/rest/v1/${tabella}?id=eq.${inviati.get(x).id}`, "DELETE"); return true; }
       catch (e) { guasto(e); return false; }
     }
 
-    return { elimina, allinea, modulo, importa, vistaInfo, salva, dentro: () => !!sessione && abilitato, avvia: () => (sessione ? entra() : vistaAccesso()) };
+    return { segnaLetti, controllaOra, salvaDestinatari, elimina, allinea, modulo, importa, vistaInfo, salva, dentro: () => !!sessione && abilitato, avvia: () => (sessione ? entra() : vistaAccesso()) };
   };
 })();

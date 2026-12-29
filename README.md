@@ -22,6 +22,7 @@ Scarica il progetto e apri `index.html` con un doppio clic. Non serve installare
 | Sezione | Cosa fa |
 |---|---|
 | Alert | I clienti silenti sono divisi in priorità alta, media e bassa in base ai voli in un anno, calcolati dallo storico. I preventivi hanno regole proprie. L'alert parte dopo 1, 3 o 12 mesi senza volare. Valori provvisori, modificabili dalla pagina |
+| Avvisi | Chi supera la soglia compare tra gli avvisi, con il numero in alto nel menu. Nella pilota un controllo automatico rilegge tutti i contatti ogni mattina e può mandare un'email breve ("Cielo Radar: 1 nuovo alert") senza dati dei clienti. Nella demo il controllo si simula |
 | Radar | 15 clienti inattivi e 10 preventivi in sospeso, i più urgenti in alto, con filtri, ricerca e motivo della segnalazione. "In osservazione" mostra chi non ha ancora superato la soglia |
 | Scheda cliente | Ultimo volo, preventivo, broker, storico, bozza email da modificare e copiare, registrazione dell'esito e cosa il cliente ha già detto |
 | Andamento dei ricontatti | Campione di 18 contatti, finestra di osservazione configurabile (7 giorni), KPI ed esportazione CSV |
@@ -32,10 +33,13 @@ Nella demo "Carica un esempio" riempie l'andamento con esiti inventati, utili pe
 
 ## Modificare
 
-- Collegamento al CRM: non c'è ancora. Basterà fornire per ogni cliente le date dei voli (`storico`), la priorità si calcola da sola
+- Collegamento al CRM: non c'è ancora. Il database ha già la funzione che riceverà i clienti (`importa_dal_crm` in `avvisi.sql`): bastano un codice cliente e le date dei voli, ultimo volo e priorità si calcolano da soli
 - `data.js`: contatti, regole iniziali degli alert, motivi, storico simulato, esempio
 - `app.js`: regole e schermate, comuni alle due versioni
 - `feedback.js`: pagina Feedback e motivi e suoi collegamenti con il Radar
+- `avvisi.js`: avvisi nel sito e simulazione del controllo nella demo
+- `avvisi.sql`: controllo automatico nel database della pilota
+- `avvisi.ts`: email dei nuovi alert, testo compreso
 - `pilota.js`: accesso, lista condivisa e importazione dei contatti
 - `style.css`: colori e layout
 

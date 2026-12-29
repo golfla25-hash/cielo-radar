@@ -9,7 +9,7 @@
 
   /* ---------- Stato: nella demo resta nel browser, nel pilota sta nel database ---------- */
   const nuovo = (c) => ({ broker: c.broker, campione: c.campione, contatto: "", esito: "", risposta: "", minuti: "", motivo: "", commento: "", preferenza: "", gap: "", recuperato: false, note: "", oggetto: "", testo: "", scartato: false, esempio: false, storia: [] });
-  const vuoto = () => ({ finestra: D.finestra, regole: structuredClone(D.regole), schede: {}, feedback: [], azioni: [], recuperi: {}, ...(PILOTA && { contatti: [] }) });
+  const vuoto = () => ({ finestra: D.finestra, regole: structuredClone(D.regole), schede: {}, feedback: [], azioni: [], recuperi: {}, ...(PILOTA ? { contatti: [], avvisi: [], controllo: null, destinatari: [], emailStato: "" } : { letti: {}, simulati: {} }) });
   let stato = vuoto(), salvabile = true;
   if (!PILOTA) try { stato = Object.assign(vuoto(), JSON.parse(localStorage.getItem(KEY))); } catch (e) { /* si parte da zero */ }
   D.contatti.forEach((c) => { stato.schede[c.id] = Object.assign(nuovo(c), stato.schede[c.id]); });
@@ -168,7 +168,7 @@
       + cella("Tutti", "Da valutare", tutte.filter(nuovoAlert).length)
       + cella("Follow-up da fare", "Follow-up da fare", tutte.filter(daSeguire).length);
     $$("#conti [data-f]").forEach((b) => b.onclick = () => { ui.filtro = b.dataset.f; ui.classe = $("#fclasse").value = ""; lista(); $("#hl").scrollIntoView({ block: "start" }); });
-    pannelloAlert(); FB.riepilogo($("#voce")); lista(); test();
+    pannelloAlert(); AV.riga($("#novita")); AV.campana(); FB.riepilogo($("#voce")); lista(); test();
   }
 
   /* ---------- Alert in base alla priorità del cliente ---------- */
@@ -182,7 +182,7 @@
     const raro = frequente && D.contatti.filter(FILTRI["In osservazione"]).sort((a, b) => b.mesi - a.mesi)[0];
     const confronto = raro && raro.mesi > frequente.mesi ? `<p class="msg">Esempio: ${esc(frequente.nome)} fa ${abitudine(frequente)} e viene segnalato già dopo ${mesiTesto(frequente.mesi)}. ${esc(raro.nome)} ne fa ${voliAnno(raro)}: è fermo da ${mesiTesto(raro.mesi)}, ma per le sue abitudini è ancora presto.</p>` : "";
     const campo = (id, nome, val, max) => `<div class="field"><label for="${id}">${nome}</label><input type="number" id="${id}" min="1" max="${max}" step="1" inputmode="numeric" value="${val}"></div>`;
-    $("#alert").innerHTML = `<div><h2 id="ha">Alert per il Marketing</h2><p class="muted">Clienti silenti che non volano da troppo tempo rispetto alle loro abitudini</p></div>
+    $("#alert").innerHTML = `<div><h2 id="ha">Alert per il Marketing</h2><p class="muted">Clienti silenti che non volano da troppo tempo rispetto alle loro abitudini</p></div><div id="novita"></div>
       <div class="strip">${CLASSI.map((k) => `<button class="cell" data-classe="${k}"><span>Priorità ${k.toLowerCase()}</span><b>${nuovi.filter((c) => classe(c) === k).length}</b><small>${voli[k]}</small><small>alert dopo ${mesiTesto(R[k.toLowerCase()].mesi)} senza volare</small></button>`).join("")}</div>
       ${senza ? `<p class="msg">Clienti senza numero di voli: ${senza}. Aggiungilo dalla loro scheda per calcolare la priorità.</p>` : ""}
       ${confronto}
@@ -397,7 +397,8 @@
     const r = (a, b, c) => `<tr><th scope="row">${a}</th><td>${b}</td><td class="muted">${c}</td></tr>`;
     app.innerHTML = `<div class="wrap"><div class="plain"><h1>Cosa funziona e cosa è simulato</h1><p>La demo serve a provare il processo, non a gestire clienti veri.</p></div>
       <section class="panel"><table class="info"><thead><tr><th scope="col">Parte</th><th scope="col">Funziona nella demo</th><th scope="col">Simulato o escluso</th></tr></thead><tbody>
-        ${r("Lista e alert", "Priorità dei clienti, alert, filtri e follow-up sono calcolati davvero.", "I contatti sono inventati e non c'è collegamento al CRM. L'alert compare qui, non arriva via email.")}
+        ${r("Lista e alert", "Priorità dei clienti, alert, filtri e follow-up sono calcolati davvero.", "I contatti sono inventati e non c'è collegamento al CRM.")}
+        ${r("Avvisi", "Chi supera la soglia compare tra gli avvisi. Puoi simulare il controllo successivo.", "Nella pilota il controllo parte da solo ogni mattina e può inviare un'email. La demo non invia niente.")}
         ${r("Email", "Il broker modifica e copia il testo.", "La bozza parte da un modello fisso. L'invio è manuale.")}
         ${r("Consenso", "Chi non vuole proposte è bloccato.", "È un dato di prova, non una gestione GDPR completa.")}
         ${r("Andamento dei ricontatti", "I KPI si aggiornano con gli esiti e si esportano in CSV.", "Ogni valore viene dalla demo, non da un test con clienti veri.")}
@@ -405,7 +406,7 @@
         ${r("Insight e azioni", "Le proposte si aggiornano con i dati del periodo scelto.", "Seguono regole fisse, non un'intelligenza artificiale.")}
       </tbody></table></section>
       <section class="panel stack"><h2>Ricomincia da capo</h2><p class="muted">Cancella tutto quello che hai inserito in questo browser.</p><div class="btns"><button class="btn alt" id="azzera">Azzera la demo</button></div></section></div>${PIEDE}`;
-    $("#azzera").onclick = () => { stato = vuoto(); D.contatti.forEach((c) => { stato.schede[c.id] = nuovo(c); }); salva(); toast("Demo azzerata"); };
+    $("#azzera").onclick = () => { stato = vuoto(); D.contatti.forEach((c) => { stato.schede[c.id] = nuovo(c); }); AV.applica(); salva(); AV.campana(); toast("Demo azzerata"); };
   }
 
   /* ---------- Navigazione ---------- */
@@ -414,15 +415,16 @@
   if (PILOTA) { document.title = "Customer Reactivation Radar – versione pilota"; $("nav a[href='#info']").textContent = "Dati"; }
   // Nell'anteprima di Claude il database non è raggiungibile: il pilota si apre dal link pubblico.
   if (window.self !== window.top) Object.assign($("#vpilota"), { href: "https://golfla25-hash.github.io/cielo-radar/?pilota", target: "_blank", rel: "noopener" });
-  const viste = { radar: vistaRadar, test: vistaRadar, feedback: () => FB.vista(), info: vistaInfo };
+  const viste = { radar: vistaRadar, test: vistaRadar, avvisi: vistaRadar, feedback: () => FB.vista(), info: vistaInfo };
   function vai(resta) {
     if (PILOTA && !PIL.dentro()) return;
     const v = viste[location.hash.slice(1)] ? location.hash.slice(1) : "radar";
     if (dlg.open && resta !== true) dlg.close();
-    $$("nav a").forEach((a) => a.hash === "#" + (v === "test" ? "radar" : v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-    viste[v]();
+    $$("nav a").forEach((a) => a.hash === "#" + (viste[v] === vistaRadar ? "radar" : v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+    viste[v](); AV.campana();
     if (resta === true) return;
     if (v === "test") $("#test").scrollIntoView(); else scrollTo(0, 0);
+    if (v === "avvisi") { history.replaceState(null, "", "#radar"); AV.apri(); } // il link nell'email arriva qui
   }
   addEventListener("hashchange", () => { vai(); app.focus({ preventScroll: true }); });
 
@@ -439,6 +441,10 @@
     PILOTA, PIEDE, app, dlg, $, $$, esc, giorni, piu, data, mese, dec, perc, scelte, scelto, opzioni, scheda, mostra, testata, toast, copia, esporta, apri, salva,
     get stato() { return stato; }, ridisegna() { if ($("#righe")) vistaRadar(); else vai(true); },
     elimina(tabella, x) { return PILOTA ? PIL.elimina(tabella, x) : Promise.resolve(true); }
+  });
+  const AV = window.CIELO_AVVISI({
+    PILOTA, dlg, $, $$, esc, giorni, piu, data, scheda, mostra, testata, toast, soglia, classe, tagClasse, abitudine, mesiTesto, nuovoAlert, urgente, apri, salva,
+    get stato() { return stato; }, ridisegna() { if ($("#righe")) vistaRadar(); else vai(true); }, pilota: () => PIL
   });
   const PIL = PILOTA && window.CIELO_PILOTA({
     app, dlg, $, esc, mostra, testata, toast, scaricaFile, cellaCsv, scelte, nuovo, vuoto, apri, vai,
