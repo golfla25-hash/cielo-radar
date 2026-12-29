@@ -90,7 +90,7 @@ window.CIELO_AVVISI = (A) => {
       e.target.disabled = true;
       const n = await A.pilota().controllaOra();
       if (n === null) { e.target.disabled = false; return; }
-      A.ridisegna(); apri(); if (!n) toast("Controllo fatto: nessun nuovo alert");
+      A.ridisegna(); apri(); if (!n) toast("Controllo fatto: nessun nuovo alert. Chi è già stato ricontattato non viene segnalato.");
     };
     if (PILOTA) $("#fdest").onsubmit = async (e) => {
       e.preventDefault();
