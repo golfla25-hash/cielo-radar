@@ -8,7 +8,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
   /* ---------- Stato: nella demo resta nel browser, nel pilota sta nel database ---------- */
-  const nuovo = (c) => ({ broker: c.broker, campione: c.campione, contatto: "", esito: "", risposta: "", minuti: "", motivo: "", commento: "", preferenza: "", gap: "", recuperato: false, note: "", oggetto: "", testo: "", scartato: false, esempio: false, storia: [] });
+  const nuovo = (c) => ({ broker: c.broker, contatto: "", esito: "", risposta: "", minuti: "", motivo: "", commento: "", preferenza: "", gap: "", recuperato: false, note: "", oggetto: "", testo: "", scartato: false, esempio: false, storia: [] });
   const vuoto = () => ({ finestra: D.finestra, regole: structuredClone(D.regole), schede: {}, feedback: [], azioni: [], recuperi: {}, ...(PILOTA ? { contatti: [], avvisi: [], controllo: null, destinatari: [], emailStato: "" } : { letti: {}, simulati: {} }) });
   let stato = vuoto(), salvabile = true;
   if (!PILOTA) try { stato = Object.assign(vuoto(), JSON.parse(localStorage.getItem(KEY))); } catch (e) { /* si parte da zero */ }
@@ -94,9 +94,10 @@
     "Clienti inattivi": (c) => !c.preventivo && inLista(c),
     "Preventivi in sospeso": (c) => c.preventivo,
     "Follow-up da fare": (c) => daSeguire(scheda(c)),
-    "Campione": (c) => scheda(c).campione && inLista(c),
     "In osservazione": (c) => !inLista(c)
   };
+  // Si aprono dalle caselle del riquadro degli alert: non hanno un pulsante tra i filtri.
+  const DAGLI_ALERT = { "Alert clienti silenti": "clienti silenti con alert attivo", "Alert preventivi": "preventivi con alert attivo" };
 
   const firma = (c) => scheda(c).broker === "Da assegnare" ? "[il tuo nome]" : scheda(c).broker;
   function bozza(c) {
@@ -112,7 +113,7 @@
   /* ---------- Numeri ---------- */
   function numeri() {
     const lista = D.contatti.filter(inLista);
-    const pilota = lista.map(scheda).filter((r) => r.campione && !r.scartato);
+    const pilota = lista.map(scheda).filter((r) => !r.scartato);
     const avviati = pilota.filter((r) => r.contatto);
     const inFinestra = (r) => r.risposta && giorni(r.risposta, r.contatto) <= stato.finestra;
     const utili = avviati.filter((r) => UTILI.includes(r.esito) && inFinestra(r));
@@ -211,9 +212,9 @@
     const q = ui.cerca.trim().toLowerCase();
     const base = D.contatti.filter((c) => (!ui.broker || scheda(c).broker === ui.broker) && (!ui.classe || classe(c) === ui.classe) && [c.nome, c.preventivo ? c.codice + " " + c.tratta : c.ultimaTratta].join(" ").toLowerCase().includes(q));
     const righe = base.filter(FILTRI[ui.filtro]).sort((a, b) => ordine(a) - ordine(b) || peso(a) - peso(b) || ritardo(b) - ritardo(a) || a.id - b.id);
-    $("#filtri").innerHTML = Object.keys(FILTRI).map((f) => `<button data-filtro="${f}" aria-pressed="${f === ui.filtro}">${f} (${base.filter(FILTRI[f]).length})</button>`).join("");
-    $$("[data-filtro]").forEach((b) => b.onclick = () => { ui.filtro = b.dataset.filtro; lista(); $(`[data-filtro="${ui.filtro}"]`).focus(); });
-    $("#quanti").textContent = ui.filtro === "In osservazione" ? `${righe.length} clienti che non hanno ancora superato la soglia dell'alert` : `${righe.length} di ${D.contatti.filter(inLista).length} contatti, i più urgenti in alto`;
+    $("#filtri").innerHTML = Object.keys(FILTRI).filter((f) => !DAGLI_ALERT[f]).map((f) => `<button data-filtro="${f}" aria-pressed="${f === ui.filtro}">${f} (${base.filter(FILTRI[f]).length})</button>`).join("");
+    $$("[data-filtro]").forEach((b) => b.onclick = () => { if (DAGLI_ALERT[ui.filtro]) ui.classe = $("#fclasse").value = ""; ui.filtro = b.dataset.filtro; lista(); $(`[data-filtro="${ui.filtro}"]`).focus(); });
+    $("#quanti").textContent = DAGLI_ALERT[ui.filtro] ? `${righe.length} ${DAGLI_ALERT[ui.filtro]}. Premi "Tutti" per rivedere la lista intera` : ui.filtro === "In osservazione" ? `${righe.length} clienti che non hanno ancora superato la soglia dell'alert` : `${righe.length} di ${D.contatti.filter(inLista).length} contatti, i più urgenti in alto`;
     $("#righe").innerHTML = righe.map((c) => { const r = scheda(c); return `<tr>
       <td><button class="name" data-id="${c.id}">${esc(c.nome)}</button><small>${c.preventivo ? `Preventivo ${esc(c.codice)}` : inLista(c) ? "Cliente inattivo" : "Cliente attivo"}</small></td>
       <td>${perche(c)}<small>${esc(dettaglioPerche(c))}</small></td>
@@ -229,9 +230,9 @@
     const n = numeri(), tot = n.pilota.length;
     const cella = (t, v, s) => `<div><span>${t}</span><b>${v}</b><small>${s}</small></div>`;
     const esempio = Object.values(stato.schede).some((r) => r.esempio);
-    $("#test").innerHTML = `<div class="phead" style="margin:0"><div><h2 id="ht">Andamento dei ricontatti</h2><p class="muted">Campione di ${tot} contatti. Obiettivi: almeno 15% di risposte utili, meno di 10 minuti per contatto.</p></div>
+    $("#test").innerHTML = `<div class="phead" style="margin:0"><div><h2 id="ht">Andamento dei ricontatti</h2><p class="muted">Calcolato su tutti i contatti in lista. Obiettivi: almeno 15% di risposte utili, meno di 10 minuti per contatto.</p></div>
         <label class="inline">Finestra di osservazione <select id="finestra">${D.finestre.map((g) => `<option value="${g}" ${g === stato.finestra ? "selected" : ""}>${g} giorni</option>`).join("")}</select></label></div>
-      <div class="strip">${cella("Ricontatti avviati", `${n.avviati.length} / ${tot}`, n.aperti ? `${n.aperti} ancora in attesa` : "sul campione")}
+      <div class="strip">${cella("Ricontatti avviati", `${n.avviati.length} / ${tot}`, n.aperti ? `${n.aperti} ancora in attesa` : "contatti in lista")}
         ${cella("Risposte nella finestra", n.avviati.filter(n.inFinestra).length, `entro ${stato.finestra} giorni`)}
         ${cella("Nuove richieste o modifiche", n.utili.filter((r) => r.esito !== "Feedback utile" && r.esito !== "Preventivo confermato").length, "nella finestra")}
         ${cella("Risposte utili", perc(n.utili.length, n.avviati.length), `${n.utili.length} su ${n.avviati.length} ricontatti`)}
@@ -239,7 +240,6 @@
       <div class="strip">${cella("Preventivi recuperati", perc(n.prevConfermati, n.prevContattati), `${n.prevConfermati} su ${n.prevContattati} ricontattati`)}
         ${cella("Clienti riattivati", n.riattivati, `su ${n.inattContattati} ricontattati. Ipotesi: almeno 2`)}
         ${cella("Adozione dei broker", perc(n.gestiti, n.segnalati), `${n.gestiti} segnalazioni gestite su ${n.segnalati}. Ipotesi: almeno 70%`)}</div>
-      ${D.contatti.length && (tot < 15 || tot > 20) ? `<p class="msg">Il campione ha ${tot} contatti: ne sono previsti da 15 a 20. Puoi includerli o toglierli dalla loro scheda.</p>` : ""}
       ${esempio ? `<p class="msg">Stai vedendo un esempio con esiti inventati, non risultati veri.</p>` : ""}
       <div class="btns">${PILOTA ? "" : `<button class="btn alt" id="esempio">${esempio ? "Togli l'esempio" : "Carica un esempio"}</button>`}<button class="btn alt" id="csv2">Esporta CSV</button></div>
       <details><summary>Come si calcolano priorità e KPI</summary>
@@ -312,7 +312,6 @@
           ${c.ultimoVolo ? voce("Ultimo volo", `${c.ultimaTratta ? `${esc(c.ultimaTratta)}, ` : ""}${data(c.ultimoVolo)}`) : ""}${c.preventivo ? "" : (voliAnno(c) ? voce("Voli nei 12 mesi prima dell'ultimo volo", voliAnno(c)) : "") + voce("Alert", `Dopo ${mesiTesto(soglia(c))} senza volare`)}${c.voli ? voce("Voli totali con Cielo", c.voli) : ""}${c.email ? voce("Email", esc(c.email)) : ""}</dl>
         ${PILOTA ? `<div class="btns"><button class="btn alt" id="modifica">Modifica contatto</button></div>` : ""}
         <div class="field"><label for="sbroker">Broker assegnato</label><select id="sbroker">${opzioni(D.brokers, r.broker)}</select></div>
-        <label class="check"><input type="checkbox" id="campione" ${r.campione ? "checked" : ""}> Includi nel campione</label>
         <div class="btns"><button class="btn alt" id="nuovofb">Registra feedback</button></div>
         <div class="stack"><h3>Storico dei ricontatti</h3><ul class="hist">${r.storia.length ? r.storia.map((s) => `<li><span class="muted">${data(s.quando)}</span><br>${esc(s.cosa)}</li>`).join("") : `<li class="muted">Ancora nessun ricontatto.</li>`}</ul></div>
       </aside><div class="work">${FB.detto(c)}${lavoro}</div></div>`);
@@ -328,7 +327,6 @@
       r.broker = e.target.value; scrivi("Assegnato a " + r.broker, "Broker aggiornato"); $("#sbroker").focus();
     });
     su("#modifica", "onclick", () => PIL.modulo(id));
-    su("#campione", "onchange", (e) => { r.campione = e.target.checked; salva(); aggiorna(); });
     su("#oggetto", "oninput", (e) => { r.oggetto = e.target.value; salva(); });
     su("#testo", "oninput", (e) => { r.testo = e.target.value; salva(); });
     su("#copia", "onclick", () => copia($("#testo"), "Email copiata"));
@@ -374,12 +372,12 @@
   /* ---------- CSV ---------- */
   function apriCsv() {
     const righe = [["ID", "Cliente", "Segmento", "Priorità", "Broker", "Primo ricontatto", "Verifica dal", "Stato", "Risposta", "Motivo", "Commento", "Preferenza", "Minuti", "Finestra (giorni)", "Risposta utile nella finestra", "Note", "Origine"]];
-    D.contatti.filter(FILTRI.Campione).forEach((c) => {
+    D.contatti.filter(inLista).forEach((c) => {
       const r = scheda(c);
       righe.push([c.id, c.nome, c.preventivo ? "Preventivo in sospeso" : "Cliente inattivo", classe(c), r.broker, r.contatto, r.contatto ? verifica(r) : "", nomeStato(r), r.risposta, r.motivo, r.commento, r.preferenza, r.minuti, stato.finestra,
         UTILI.includes(r.esito) && giorni(r.risposta, r.contatto) <= stato.finestra ? "Sì" : "No", r.note, r.esempio ? "Esempio inventato" : PILOTA ? "Pilota" : "Inserito nella demo"]);
     });
-    esporta("Esporta i ricontatti", `${righe.length - 1} contatti del campione`, "cielo-radar-ricontatti.csv", righe);
+    esporta("Esporta i ricontatti", `${righe.length - 1} contatti in lista`, "cielo-radar-ricontatti.csv", righe);
   }
   function esporta(titolo, sotto, nome, righe) {
     const csv = righe.map((x) => x.map(cellaCsv).join(";")).join("\r\n");

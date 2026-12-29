@@ -137,7 +137,7 @@ begin
       end if;
     end if;
     insert into public.contatti as c (crm_id, dati, scheda)
-      values (x->>'crm_id', '{"preventivo":false,"contattabile":false}'::jsonb || d, jsonb_build_object('broker', coalesce(d->>'broker', 'Da assegnare'), 'campione', true))
+      values (x->>'crm_id', '{"preventivo":false,"contattabile":false}'::jsonb || d, jsonb_build_object('broker', coalesce(d->>'broker', 'Da assegnare')))
       on conflict (crm_id) do update set dati = c.dati || d where c.dati is distinct from c.dati || d;
     n := n + 1;
   end loop;

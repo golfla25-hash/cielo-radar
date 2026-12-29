@@ -40,8 +40,7 @@
       partenza: giorno(6 + (i * 9) % 57),
       importo: 7400 + (i * 1350) % 24000,
       passeggeri: 2 + i % 6,
-      broker: i % 2 ? "Broker 2" : "Broker 1",
-      campione: i < 10 || (i >= 15 && i < 23)
+      broker: i % 2 ? "Broker 2" : "Broker 1"
     };
   });
 

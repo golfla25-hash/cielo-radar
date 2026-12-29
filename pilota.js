@@ -77,7 +77,7 @@
       const [a, m, g] = D.oggi.split("-").map(Number), [a2, m2, g2] = c.ultimoVolo.split("-").map(Number);
       mesi = Math.max(0, (a - a2) * 12 + m - m2 - (g < g2 ? 1 : 0));
     }
-    return { ...c, campione: true, mesi, attesa: c.inviato ? giorniDa(c.inviato) : 0 };
+    return { ...c, mesi, attesa: c.inviato ? giorniDa(c.inviato) : 0 };
   }
   const chiave = (c) => [c.nome, c.preventivo, c.codice, c.preventivo ? c.tratta : ""].map((x) => semplice(x)).join("|");
 
@@ -118,7 +118,7 @@
   const gg = (v) => leggiData(v) || "", uno = (v, voci) => (voci.includes(v) ? v : "");
   const pulisciContatto = (x) => controlla({ ...x, tipo: x.preventivo ? "Preventivo" : "Inattivo", consenso: x.contattabile === true }).c;
   const pulisciScheda = (r, c) => ({
-    broker: testo(r.broker, 60) || c.broker, campione: r.campione !== false, contatto: gg(r.contatto), esito: uno(r.esito, ESITI), risposta: gg(r.risposta),
+    broker: testo(r.broker, 60) || c.broker, contatto: gg(r.contatto), esito: uno(r.esito, ESITI), risposta: gg(r.risposta),
     minuti: String(leggiNumero(r.minuti) || ""), motivo: uno(r.motivo, D.motivi), commento: testo(r.commento, 700), preferenza: testo(r.preferenza, 180), gap: testo(r.gap, 180), recuperato: r.recuperato === true && r.esito === "Preventivo non confermato", note: String(r.note || "").slice(0, 600), oggetto: String(r.oggetto || "").slice(0, 300), testo: String(r.testo || "").slice(0, 6000),
     scartato: r.scartato === true, esempio: false, storia: (Array.isArray(r.storia) ? r.storia : []).slice(0, 100).map((e) => ({ quando: gg(e.quando) || D.oggi, cosa: testo(e.cosa, 200) }))
   });
@@ -292,7 +292,7 @@
       if (dove) { dove.textContent = t; dove.hidden = false; } else toast(t);
     }
     async function crea(nuovi) {
-      const righe = await api("/rest/v1/contatti", "POST", nuovi.map((c) => ({ dati: c, scheda: { ...A.nuovo(c), campione: true } })), RITORNA);
+      const righe = await api("/rest/v1/contatti", "POST", nuovi.map((c) => ({ dati: c, scheda: A.nuovo(c) })), RITORNA);
       return righe.map(accogli);
     }
     function salva() { if (sospesi()) { segnale("Salvataggio…"); clearTimeout(timer); timer = setTimeout(spingi, 600); } }

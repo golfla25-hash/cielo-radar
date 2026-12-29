@@ -25,7 +25,7 @@ Scarica il progetto e apri `index.html` con un doppio clic. Non serve installare
 | Avvisi | Chi supera la soglia compare tra gli avvisi, con il numero in alto nel menu. Nella pilota un controllo automatico rilegge tutti i contatti ogni mattina e può mandare un'email breve ("Cielo Radar: 1 nuovo alert") senza dati dei clienti. Nella demo il controllo si simula |
 | Radar | 15 clienti inattivi e 10 preventivi in sospeso, i più urgenti in alto, con filtri, ricerca e motivo della segnalazione. "In osservazione" mostra chi non ha ancora superato la soglia |
 | Scheda cliente | Ultimo volo, preventivo, broker, storico, bozza email da modificare e copiare, registrazione dell'esito e cosa il cliente ha già detto |
-| Andamento dei ricontatti | Campione di 18 contatti, finestra di osservazione configurabile (7 giorni), KPI ed esportazione CSV |
+| Andamento dei ricontatti | Risultati su tutti i contatti in lista, finestra di osservazione configurabile (7 giorni), KPI ed esportazione CSV |
 | Feedback e motivi | Feedback post-volo (voti da 1 a 10) e motivi dei preventivi non confermati, sugli stessi clienti del Radar: grafici ad anello, elenco dei casi, recuperi, insight e azioni, confronto prima e dopo, CSV |
 | Info | Cosa funziona e cosa è simulato, e il pulsante per azzerare la demo |
 
