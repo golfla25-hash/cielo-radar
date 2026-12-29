@@ -138,7 +138,7 @@
 
   function vistaRadar() {
     app.innerHTML = `
-      <section class="hero"><div class="wrap"><div><h1>Chi ricontattare oggi</h1><p>Il Radar segnala chi non vola da troppo tempo e i preventivi rimasti senza risposta.</p></div>
+      <section class="hero"><div class="wrap"><div><h1>Radar</h1><p>Il Radar segnala chi non vola da troppo tempo e i preventivi rimasti senza risposta.</p></div>
         ${PILOTA ? `<div class="btns"><button class="btn light" id="aggiungi">Aggiungi contatto</button><button class="btn scuro" id="importa">Importa contatti</button></div>` : `<ol class="passi"><li>Scegli un cliente dalla lista</li><li>Copia l'email già pronta e inviala</li><li>Registra come ha risposto</li></ol>`}</div></section>
       <div class="wrap">
         <section class="panel stack up" id="alert" aria-labelledby="ha"></section>
