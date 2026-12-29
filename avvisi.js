@@ -58,7 +58,7 @@ window.CIELO_AVVISI = (A) => {
   const ultimo = () => { const k = A.stato.controllo; return k ? `Ultimo controllo: ${ora(k.quando)}, clienti controllati: ${k.controllati}.` : "Il primo controllo parte domani mattina."; };
   function riga(el) {
     const n = daLeggere().length;
-    el.innerHTML = `<div class="msg avviso-nuovo ${n ? "due" : ""}"><p><b>${n ? titolo(n) : "Nessun nuovo alert"}</b><br>${PILOTA ? `I clienti vengono ricontrollati ogni mattina. ${ultimo()}` : "Nella pilota i clienti vengono ricontrollati da soli ogni mattina."}</p><button type="button" class="btn ${n ? "light" : "alt"}" id="vediavvisi">${n ? "Vedi" : "Apri gli avvisi"}</button></div>`;
+    el.innerHTML = `<div class="msg avviso-nuovo ${n ? "due" : ""}"><p><b>${n ? titolo(n) : "Nessun nuovo alert"}</b><br>${PILOTA ? `Clienti e preventivi vengono ricontrollati ogni mattina. ${ultimo()}` : "Nella pilota clienti e preventivi vengono ricontrollati da soli ogni mattina."}</p><button type="button" class="btn ${n ? "light" : "alt"}" id="vediavvisi">${n ? "Vedi" : "Apri gli avvisi"}</button></div>`;
     $("#vediavvisi").onclick = apri;
   }
   async function segna(v) {
@@ -74,10 +74,10 @@ window.CIELO_AVVISI = (A) => {
     const v = voci(), nuovi = daLeggere(), vicini = Math.max(4, v.filter((x) => !x.letto).length);
     const elenco = (da, a) => `<ul class="avvisi">${v.slice(da, a).map((x, i) => `<li class="${x.letto ? "" : "nuovo"}"><div><button class="name" data-avviso="${da + i}">${esc(x.c.nome)}</button>${x.letto ? "" : ` <span class="tag due">Nuovo</span>`}<p>${esc(x.motivo)}</p><p class="small muted">Segnalato il ${data(x.quando)}</p></div>${tagClasse(x.c, "Priorità ")}</li>`).join("")}</ul>`;
     mostra(`${testata("Avvisi", nuovi.length ? titolo(nuovi.length) : "Nessun nuovo alert")}<div class="work"><div class="stack">
-        ${v.length ? elenco(0, vicini) : `<p class="muted">Quando un cliente supera la soglia, compare qui.</p>`}
+        ${v.length ? elenco(0, vicini) : `<p class="muted">Quando un cliente o un preventivo supera la soglia, compare qui.</p>`}
         ${v.length > vicini ? `<details><summary>Avvisi precedenti (${v.length - vicini})</summary>${elenco(vicini, 200)}</details>` : ""}
         ${nuovi.length ? `<div class="btns"><button class="btn alt" id="letti">Segna tutti come letti</button></div>` : ""}</div>
-      <div class="stack"><h3>Controllo automatico</h3><p>${PILOTA ? `Ogni mattina il Radar ricontrolla tutti i clienti e avvisa quando qualcuno supera la soglia. ${ultimo()}` : "Nella versione pilota il controllo parte da solo ogni mattina. Qui puoi vedere cosa succede quando un altro cliente supera la soglia."}</p>
+      <div class="stack"><h3>Controllo automatico</h3><p>${PILOTA ? `Ogni mattina il Radar ricontrolla clienti e preventivi e avvisa quando scatta un nuovo alert. ${ultimo()}` : "Nella versione pilota il controllo parte da solo ogni mattina. Qui puoi vedere cosa succede quando un altro cliente supera la soglia."}</p>
         <div class="btns"><button class="btn" id="controlla">${PILOTA ? "Controlla adesso" : "Simula il prossimo controllo"}</button></div></div>
       <div class="stack"><h3>Avviso via email</h3><p>Se ci sono nuovi alert parte una sola email, senza dati dei clienti:</p><p class="msg"><b>${titolo(nuovi.length || 1)}</b><br>Aprilo qui: link al Radar</p>
         ${PILOTA ? `<form class="stack" id="fdest" novalidate><div class="field"><label for="dest">Chi la riceve (fino a 5 indirizzi, separati da una virgola)</label><input type="text" id="dest" inputmode="email" autocomplete="off" maxlength="600" value="${esc(A.stato.destinatari.join(", "))}"></div>

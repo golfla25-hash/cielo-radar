@@ -21,7 +21,7 @@ Scarica il progetto e apri `index.html` con un doppio clic. Non serve installare
 
 | Sezione | Cosa fa |
 |---|---|
-| Alert | I clienti silenti sono divisi in priorità alta, media e bassa in base ai voli in un anno, calcolati dallo storico. I preventivi hanno regole proprie. L'alert parte dopo 1, 3 o 12 mesi senza volare. Valori provvisori, modificabili dalla pagina |
+| Alert | I clienti silenti sono divisi in priorità alta, media e bassa in base ai voli in un anno, calcolati dallo storico. L'alert parte dopo 1, 3 o 12 mesi senza volare. I preventivi in sospeso hanno regole proprie: l'alert parte dopo 14 giorni senza risposta o se la partenza è entro 14 giorni. Valori provvisori, modificabili dalla pagina |
 | Avvisi | Chi supera la soglia compare tra gli avvisi, con il numero in alto nel menu. Nella pilota un controllo automatico rilegge tutti i contatti ogni mattina e può mandare un'email breve ("Cielo Radar: 1 nuovo alert") senza dati dei clienti. Nella demo il controllo si simula |
 | Radar | 15 clienti inattivi e 10 preventivi in sospeso, i più urgenti in alto, con filtri, ricerca e motivo della segnalazione. "In osservazione" mostra chi non ha ancora superato la soglia |
 | Scheda cliente | Ultimo volo, preventivo, broker, storico, bozza email da modificare e copiare, registrazione dell'esito e cosa il cliente ha già detto |

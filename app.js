@@ -89,7 +89,8 @@
 
   const FILTRI = {
     "Tutti": inLista,
-    "Alert attivi": (c) => !c.preventivo && c.contattabile && inLista(c) && nuovoAlert(scheda(c)),
+    "Alert clienti silenti": (c) => !c.preventivo && c.contattabile && inLista(c) && nuovoAlert(scheda(c)),
+    "Alert preventivi": (c) => urgente(c) && nuovoAlert(scheda(c)),
     "Clienti inattivi": (c) => !c.preventivo && inLista(c),
     "Preventivi in sospeso": (c) => c.preventivo,
     "Follow-up da fare": (c) => daSeguire(scheda(c)),
@@ -174,7 +175,7 @@
   /* ---------- Alert in base alla priorità del cliente ---------- */
   function pannelloAlert() {
     const R = stato.regole, aperto = !!$("#alert details[open]");
-    const nuovi = D.contatti.filter(FILTRI["Alert attivi"]);
+    const nuovi = D.contatti.filter(FILTRI["Alert clienti silenti"]), fermi = D.contatti.filter(FILTRI["Alert preventivi"]).length;
     const voli = { Alta: `almeno ${R.alta.voli} voli in un anno`, Media: R.alta.voli - 1 > R.media.voli ? `da ${R.media.voli} a ${R.alta.voli - 1} voli in un anno` : `${R.media.voli} voli in un anno`, Bassa: `meno di ${R.media.voli} voli in un anno` };
     const senza = nuovi.filter((c) => classe(c) === "Da definire").length;
     // Solo demo: due clienti a confronto, per mostrare che conta l'abitudine e non solo il tempo passato.
@@ -182,17 +183,19 @@
     const raro = frequente && D.contatti.filter(FILTRI["In osservazione"]).sort((a, b) => b.mesi - a.mesi)[0];
     const confronto = raro && raro.mesi > frequente.mesi ? `<p class="msg">Esempio: ${esc(frequente.nome)} fa ${abitudine(frequente)} e viene segnalato già dopo ${mesiTesto(frequente.mesi)}. ${esc(raro.nome)} ne fa ${voliAnno(raro)}: è fermo da ${mesiTesto(raro.mesi)}, ma per le sue abitudini è ancora presto.</p>` : "";
     const campo = (id, nome, val, max) => `<div class="field"><label for="${id}">${nome}</label><input type="number" id="${id}" min="1" max="${max}" step="1" inputmode="numeric" value="${val}"></div>`;
-    $("#alert").innerHTML = `<div><h2 id="ha">Alert per il Marketing</h2><p class="muted">Clienti silenti che non volano da troppo tempo rispetto alle loro abitudini</p></div><div id="novita"></div>
-      <div class="strip">${CLASSI.map((k) => `<button class="cell" data-classe="${k}"><span>Priorità ${k.toLowerCase()}</span><b>${nuovi.filter((c) => classe(c) === k).length}</b><small>${voli[k]}</small><small>alert dopo ${mesiTesto(R[k.toLowerCase()].mesi)} senza volare</small></button>`).join("")}</div>
+    $("#alert").innerHTML = `<div><h2 id="ha">Alert per il Marketing</h2><p class="muted">Clienti silenti che non volano da troppo tempo rispetto alle loro abitudini e preventivi in sospeso senza risposta</p></div><div id="novita"></div>
+      <div class="strip">${CLASSI.map((k) => `<button class="cell" data-classe="${k}"><span>Silenti, priorità ${k.toLowerCase()}</span><b>${nuovi.filter((c) => classe(c) === k).length}</b><small>${voli[k]}</small><small>alert dopo ${mesiTesto(R[k.toLowerCase()].mesi)} senza volare</small></button>`).join("")}<button class="cell" id="fermi"><span>Preventivi, priorità alta</span><b>${fermi}</b><small>fermi da almeno ${U.preventivoGiorni} giorni</small><small>oppure partenza entro ${U.partenzaGiorni} giorni</small></button></div>
       ${senza ? `<p class="msg">Clienti senza numero di voli: ${senza}. Aggiungilo dalla loro scheda per calcolare la priorità.</p>` : ""}
       ${confronto}
       <details ${aperto ? "open" : ""}><summary>Modifica le regole degli alert</summary><form class="stack regole" id="fr" novalidate>
-        <p class="muted">Valori provvisori, da confermare con Cielo. Si contano i voli nei 12 mesi prima dell'ultimo volo: così anche chi è fermo da un anno mantiene la sua priorità.</p>
+        <p class="muted">Valori provvisori, da confermare con Cielo. Si contano i voli nei 12 mesi prima dell'ultimo volo: così anche chi è fermo da un anno mantiene la sua priorità. Queste regole valgono per i clienti silenti: per i preventivi i giorni sono fissi.</p>
         <div class="cols"><fieldset class="stack"><legend>Priorità alta</legend>${campo("r-av", "Voli in un anno, almeno", R.alta.voli, 365)}${campo("r-am", "Alert dopo quanti mesi", R.alta.mesi, 60)}</fieldset>
           <fieldset class="stack"><legend>Priorità media</legend>${campo("r-mv", "Voli in un anno, almeno", R.media.voli, 365)}${campo("r-mm", "Alert dopo quanti mesi", R.media.mesi, 60)}</fieldset>
           <fieldset class="stack"><legend>Priorità bassa</legend><div class="field"><span class="etichetta">Voli in un anno</span><p class="fisso">Tutti gli altri clienti</p></div>${campo("r-bm", "Alert dopo quanti mesi", R.bassa.mesi, 60)}</fieldset></div>
         <p class="error" role="alert" hidden></p><div class="btns"><button class="btn">Salva regole</button><button type="button" class="btn alt" id="r-base">Torna ai valori iniziali</button></div></form></details>`;
-    $$("[data-classe]").forEach((b) => b.onclick = () => { ui.filtro = "Alert attivi"; ui.classe = $("#fclasse").value = b.dataset.classe; lista(); $("#hl").scrollIntoView({ block: "start" }); });
+    const vedi = (filtro, k) => { ui.filtro = filtro; ui.classe = $("#fclasse").value = k; lista(); $("#hl").scrollIntoView({ block: "start" }); };
+    $$("[data-classe]").forEach((b) => b.onclick = () => vedi("Alert clienti silenti", b.dataset.classe));
+    $("#fermi").onclick = () => vedi("Alert preventivi", "");
     const cambia = (r, msg) => { stato.regole = r; salva(); aggiorna(); toast(msg); };
     $("#r-base").onclick = () => cambia(structuredClone(D.regole), "Valori iniziali ripristinati");
     $("#fr").onsubmit = (e) => {
