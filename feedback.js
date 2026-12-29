@@ -91,10 +91,10 @@ window.CIELO_FEEDBACK = (A) => {
     const diff = (a, b, unita = "", d = 0) => { if (!c0 || a == null || b == null) return "Nessun periodo precedente"; const v = Math.round((a - b) * 10 ** d) / 10 ** d; return `${v > 0 ? "+" : v < 0 ? "−" : ""}${d ? dec(Math.abs(v)) : Math.abs(v)}${unita} sul periodo precedente`; };
     const tasso = (x) => (x.prev.length ? (100 * x.recuperati) / x.prev.length : null);
     const cella = (t, v, d) => `<div><span>${t}</span><b>${v}</b><small>${d}</small></div>`;
-    app.innerHTML = `<div class="wrap"><div class="plain phead" style="margin-bottom:24px"><div><h1>Feedback e motivi</h1><p>Come è andato il volo e perché un preventivo non è stato confermato. Le risposte restano in azienda e guidano l'offerta successiva.</p></div>
-        <div class="btns"><label class="inline">Periodo <select id="periodo" style="width:auto">${PERIODI.map(([v, t]) => `<option value="${v}" ${v === ui.periodo ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-          <button class="btn alt" id="fcsv">Esporta CSV</button><button class="btn" id="questionario">Registra feedback</button></div></div>
-      <div class="strip" role="group" aria-label="Numeri del periodo">
+    app.innerHTML = `<section class="hero"><div class="wrap"><div><h1>Feedback e motivi</h1><p>Come è andato il volo e perché un preventivo non è stato confermato.</p></div>
+        <div class="btns"><label class="inline">Periodo <select id="periodo">${PERIODI.map(([v, t]) => `<option value="${v}" ${v === ui.periodo ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+          <button class="btn scuro" id="fcsv">Esporta CSV</button><button class="btn light" id="questionario">Registra feedback</button></div></div></section>
+      <div class="wrap"><div class="strip up" role="group" aria-label="Numeri del periodo">
         ${cella("Feedback post-volo", s.voli.length, diff(s.voli.length, p.voli.length))}
         ${cella("Preventivi non confermati", s.prev.length, diff(s.prev.length, p.prev.length))}
         ${cella("Soddisfazione media", s.voto == null ? "–" : `${dec(s.voto)} / 10`, diff(s.voto, p.voto, "", 1))}
@@ -311,10 +311,11 @@ window.CIELO_FEEDBACK = (A) => {
     const r = tutti().filter((x) => pulito(x.cliente) === pulito(c.nome));
     if (!r.length) return "";
     const perso = r.find((x) => x.tipo === "preventivo");
+    const riga = (x) => `<li><b>${x.tipo === "volo" ? `Volo, ${dec(x.voto)} su 10` : `${esc(x.motivo)}${x.recuperato ? ", poi recuperato" : ""}`}</b> <span class="muted">${esc(x.tratta)}, ${data(x.data)}</span>${x.commento ? `<br>${esc(x.commento)}` : ""}${x.preferenza ? `<br><span class="muted">Preferenza:</span> ${esc(x.preferenza)}` : ""}${x.gap ? `<br><span class="muted">Aspettativa non soddisfatta:</span> ${esc(x.gap)}` : ""}</li>`;
     return `<div class="detto"><h3>Cosa ci ha già detto</h3>
-      <ul class="hist">${r.slice(0, 3).map((x) => `<li><b>${x.tipo === "volo" ? `Volo, ${dec(x.voto)} su 10` : `${esc(x.motivo)}${x.recuperato ? ", poi recuperato" : ""}`}</b> <span class="muted">${esc(x.tratta)}, ${data(x.data)}</span>${x.commento ? `<br>${esc(x.commento)}` : ""}${x.preferenza ? `<br><span class="muted">Preferenza:</span> ${esc(x.preferenza)}` : ""}${x.gap ? `<br><span class="muted">Aspettativa non soddisfatta:</span> ${esc(x.gap)}` : ""}</li>`).join("")}</ul>
-      ${r.length > 3 ? `<p class="small muted">Altri ${r.length - 3} nella pagina Feedback e motivi.</p>` : ""}
-      ${perso ? `<p class="msg">Per la nuova offerta: ${esc(D.consigli[D.motivi.indexOf(perso.motivo)] || "")}</p>` : ""}</div>`;
+      ${perso ? `<p class="msg"><b>Per la nuova offerta:</b> ${esc(D.consigli[D.motivi.indexOf(perso.motivo)] || "")}</p>` : ""}
+      <ul class="hist">${riga(r[0])}</ul>
+      ${r.length > 1 ? `<details><summary>${r.length === 2 ? "Un altro commento" : `Altri ${r.length - 1} commenti`}</summary><ul class="hist">${r.slice(1).map(riga).join("")}</ul></details>` : ""}</div>`;
   }
 
   return { vista, registra, detto };

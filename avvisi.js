@@ -50,15 +50,16 @@ window.CIELO_AVVISI = (A) => {
   function campana() {
     const n = daLeggere().length, b = $("#avvisi");
     b.innerHTML = `Avvisi${n ? ` <b>${n}</b>` : ""}`; b.setAttribute("aria-label", n ? titolo(n) : "Avvisi, nessuno nuovo");
-    document.title = (n ? `(${n}) ` : "") + (PILOTA ? "Customer Reactivation Radar – versione pilota" : titoloPagina);
+    document.title = (n ? `(${n}) ` : "") + (PILOTA ? "Cielo Radar – versione pilota" : titoloPagina);
     if (prima !== null && n > prima) toast(titolo(n - prima));
     prima = n;
   }
   const ora = (iso) => new Date(iso).toLocaleString("it-IT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
   const ultimo = () => { const k = A.stato.controllo; return k ? `Ultimo controllo: ${ora(k.quando)}, clienti controllati: ${k.controllati}.` : "Il primo controllo parte domani mattina."; };
-  function riga(el) {
+  function riga(el, sotto) {
     const n = daLeggere().length;
-    el.innerHTML = `<div class="msg avviso-nuovo ${n ? "due" : ""}"><p><b>${n ? titolo(n) : "Nessun nuovo alert"}</b><br>${PILOTA ? `Clienti e preventivi vengono ricontrollati ogni mattina. ${ultimo()}` : "Nella pilota clienti e preventivi vengono ricontrollati da soli ogni mattina."}</p><button type="button" class="btn ${n ? "light" : "alt"}" id="vediavvisi">${n ? "Vedi" : "Apri gli avvisi"}</button></div>`;
+    el.innerHTML = `<button type="button" class="btn ${n ? "" : "alt"}" id="vediavvisi">${n ? (n === 1 ? "Vedi il nuovo alert" : `Vedi i ${n} nuovi alert`) : "Apri gli avvisi"}</button>`;
+    sotto.textContent = PILOTA ? `Clienti e preventivi vengono ricontrollati ogni mattina. ${ultimo()}` : "Nella pilota clienti e preventivi vengono ricontrollati da soli ogni mattina.";
     $("#vediavvisi").onclick = apri;
   }
   async function segna(v) {

@@ -61,7 +61,7 @@
       partenza: data("partenza", "Data di partenza"), passeggeri: num("passeggeri", "Numero di passeggeri"), importo: num("importo", "Importo")
     };
     if (!c.nome) errori.push("manca il cliente");
-    if (!preventivo && !tipo.includes("inattiv")) errori.push('il tipo deve essere "Inattivo" o "Preventivo"');
+    if (!preventivo && !/silent|inattiv/.test(tipo)) errori.push('il tipo deve essere "Silente" o "Preventivo"');
     else if (preventivo) {
       if (!c.inviato && !errori.length) errori.push("manca la data del preventivo");
       if (!c.tratta) errori.push("manca la tratta richiesta");
@@ -193,7 +193,7 @@
       const c = A.stato.contatti.find((x) => x.id === id) || { preventivo: false }, oggi = `type="date" max="${D.oggi}"`, n = 'type="number" min="0" step="1" inputmode="numeric"';
       const broker = id ? A.stato.schede[id].broker : "";
       mostra(`${testata(id ? "Modifica contatto" : "Nuovo contatto", "Lo vedranno tutti i broker autorizzati")}<div class="work"><form class="stack" id="fc" novalidate>
-        <fieldset><legend>Perché ricontattarlo?</legend>${A.scelte("tipo", ["Cliente inattivo", "Preventivo in sospeso"], c.preventivo ? "Preventivo in sospeso" : "Cliente inattivo")}</fieldset>
+        <fieldset><legend>Perché ricontattarlo?</legend>${A.scelte("tipo", ["Cliente silente", "Preventivo in sospeso"], c.preventivo ? "Preventivo in sospeso" : "Cliente silente")}</fieldset>
         <div class="cols due">${campo("nome", "Cliente", c.nome)}${campo("email", "Email (facoltativa)", c.email, 'type="email" maxlength="160"')}</div>
         <div class="field"><label for="c-broker">Broker assegnato</label><input type="text" id="c-broker" list="lbroker" maxlength="60" value="${esc(broker === LIBERO ? "" : broker)}"><datalist id="lbroker">${D.brokers.filter((b) => b !== LIBERO).map((b) => `<option value="${esc(b)}">`).join("")}</datalist></div>
         <div id="gprev" class="stack"><div class="cols">${campo("codice", "Codice preventivo", c.codice, 'type="text" maxlength="40"')}${campo("inviato", "Inviato il", c.inviato, oggi)}${campo("importo", "Importo in euro", c.importo, n)}</div>
@@ -241,7 +241,7 @@
         <div class="field"><label for="file">File CSV</label><input type="file" id="file" accept=".csv,.txt,text/csv"></div>
         <div class="field"><label for="incolla">Oppure incolla le righe</label><textarea id="incolla"></textarea></div>
         <div id="esitoimp" class="stack" role="status"></div>
-        <details><summary>Come compilare le colonne</summary><p>Tipo: "Inattivo" oppure "Preventivo". Per gli inattivi serve la data dell'ultimo volo, per i preventivi servono la data di invio e la tratta richiesta. Le date vanno scritte come 28/12/2026.</p><p>Voli in un anno: i voli fatti nei 12 mesi prima dell'ultimo volo, compreso l'ultimo. Decide la priorità del cliente e quando parte l'alert.</p><p>Consenso: scrivi "Sì" solo se il cliente ha accettato di essere ricontattato. Se manca, il contatto entra in lista ma resta bloccato.</p></details></div></div>`, true);
+        <details><summary>Come compilare le colonne</summary><p>Tipo: "Silente" oppure "Preventivo". Per i clienti silenti serve la data dell'ultimo volo, per i preventivi servono la data di invio e la tratta richiesta. Le date vanno scritte come 28/12/2026.</p><p>Voli in un anno: i voli fatti nei 12 mesi prima dell'ultimo volo, compreso l'ultimo. Decide la priorità del cliente e quando parte l'alert.</p><p>Consenso: scrivi "Sì" solo se il cliente ha accettato di essere ricontattato. Se manca, il contatto entra in lista ma resta bloccato.</p></details></div></div>`, true);
       $("#modello").onclick = () => scaricaFile("modello-contatti-cielo.csv", "\ufeff" + COLONNE.map((c) => c[1]).join(";") + "\r\n", "text/csv;charset=utf-8");
       const leggi = (t) => {
         const box = $("#esitoimp");
@@ -406,7 +406,7 @@
           <form class="stack" id="fp" novalidate><div class="field accesso"><label for="npass">Nuova password (almeno 12 caratteri)</label><input type="password" id="npass" autocomplete="new-password" minlength="12"></div>
           <p class="error" role="alert" hidden></p><div class="btns"><button class="btn alt">Cambia password</button><button type="button" class="btn alt" id="esci">Esci</button></div></form></section></div>${piede}`;
       $("#copialista").onclick = () => {
-        const righe = [COLONNE.map((c) => c[1]), ...A.stato.contatti.map((c) => COLONNE.map(([k]) => k === "tipo" ? (c.preventivo ? "Preventivo" : "Inattivo") : k === "consenso" ? (c.contattabile ? "Sì" : "No") : k === "broker" ? A.stato.schede[c.id].broker : c[k]))];
+        const righe = [COLONNE.map((c) => c[1]), ...A.stato.contatti.map((c) => COLONNE.map(([k]) => k === "tipo" ? (c.preventivo ? "Preventivo" : "Silente") : k === "consenso" ? (c.contattabile ? "Sì" : "No") : k === "broker" ? A.stato.schede[c.id].broker : c[k]))];
         scaricaFile(`cielo-radar-contatti-${D.oggi}.csv`, "\ufeff" + righe.map((r) => r.map(A.cellaCsv).join(";")).join("\r\n"), "text/csv;charset=utf-8");
       };
       $("#fp").onsubmit = async (e) => {
