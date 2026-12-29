@@ -138,7 +138,7 @@
 
   function vistaRadar() {
     app.innerHTML = `
-      <section class="hero"><div class="wrap"><div><h1 id="titolo"></h1><p>Il Radar segnala chi non vola da troppo tempo e i preventivi rimasti senza risposta.</p></div>
+      <section class="hero"><div class="wrap"><div><h1>Chi ricontattare oggi</h1><p>Il Radar segnala chi non vola da troppo tempo e i preventivi rimasti senza risposta.</p></div>
         ${PILOTA ? `<div class="btns"><button class="btn light" id="aggiungi">Aggiungi contatto</button><button class="btn scuro" id="importa">Importa contatti</button></div>` : `<ol class="passi"><li>Scegli un cliente dalla lista</li><li>Copia l'email già pronta e inviala</li><li>Registra come ha risposto</li></ol>`}</div></section>
       <div class="wrap">
         <section class="panel stack up" id="alert" aria-labelledby="ha"></section>
@@ -163,9 +163,6 @@
 
   function aggiorna() {
     if (!$("#righe")) return;
-    const quanti = (f, uno, piu) => { const n = D.contatti.filter(FILTRI[f]).length; return n ? `${n} ${n === 1 ? uno : piu}` : ""; };
-    const chi = [quanti("Alert clienti silenti", "cliente", "clienti"), quanti("Alert preventivi", "preventivo", "preventivi")].filter(Boolean);
-    $("#titolo").textContent = chi.length ? `${chi.join(" e ")} da ricontattare` : D.contatti.length ? "Nessuno da ricontattare, per ora" : "Aggiungi i primi contatti";
     pannelloAlert(); AV.riga($("#novita"), $("#ultimo")); AV.campana(); lista(); test();
   }
 
@@ -213,9 +210,9 @@
     $("#filtri").innerHTML = Object.keys(FILTRI).filter((f) => !DAGLI_ALERT[f]).map((f) => `<button data-filtro="${f}" aria-pressed="${f === ui.filtro}">${f} (${base.filter(FILTRI[f]).length})</button>`).join("");
     $$("[data-filtro]").forEach((b) => b.onclick = () => { if (DAGLI_ALERT[ui.filtro]) ui.classe = $("#fclasse").value = ""; ui.filtro = b.dataset.filtro; lista(); $(`[data-filtro="${ui.filtro}"]`).focus(); });
     $("#quanti").textContent = DAGLI_ALERT[ui.filtro] ? `${righe.length} ${DAGLI_ALERT[ui.filtro]}. Premi "Tutti" per rivedere la lista intera` : ui.filtro === "In osservazione" ? `${righe.length} clienti che non hanno ancora superato la soglia dell'alert` : `${righe.length} di ${D.contatti.filter(inLista).length} contatti, i più urgenti in alto`;
-    const corta = !ui.tutte && righe.length > PRIMI + 2;
-    $("#altri").hidden = !corta; $("#altri").textContent = `Mostra tutti i ${righe.length} contatti`;
-    $("#altri").onclick = () => { ui.tutte = true; lista(); $$("#righe .name")[PRIMI].focus(); };
+    const lunga = righe.length > PRIMI + 2, corta = lunga && !ui.tutte, altri = $("#altri");
+    altri.hidden = !lunga; altri.textContent = corta ? `Mostra tutti i ${righe.length} contatti` : "Mostra meno";
+    altri.onclick = () => { ui.tutte = corta; lista(); if (corta) $$("#righe .name")[PRIMI].focus(); else { $("#hl").scrollIntoView({ block: "start" }); altri.focus({ preventScroll: true }); } };
     $("#righe").innerHTML = (corta ? righe.slice(0, PRIMI) : righe).map((c) => { const r = scheda(c); return `<tr>
       <td><button class="name" data-id="${c.id}">${esc(c.nome)}</button><small>${c.preventivo ? `Preventivo ${esc(c.codice)}` : inLista(c) ? "Cliente silente" : "Cliente attivo"}</small></td>
       <td>${perche(c)}<small>${esc(dettaglioPerche(c))}</small></td>

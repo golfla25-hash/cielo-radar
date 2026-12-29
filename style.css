@@ -38,8 +38,8 @@ header :focus-visible { outline-color: var(--sky); outline-offset: -3px; }
 .demo { font-size: .875rem; color: #c9d9e8; white-space: nowrap; }
 
 .hero { background: linear-gradient(var(--navy), #0c3b5e); color: #fff; }
-.hero .wrap { padding-block: 44px 104px; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 24px; }
-.hero h1 { max-width: 20ch; } .hero p { color: #c9d9e8; font-size: 1.125rem; margin-top: 12px; max-width: 44ch; } .hero select { color: var(--ink); }
+.hero .wrap { padding-block: 36px 100px; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 24px; }
+.hero h1 { font-size: clamp(1.75rem, 3vw, 2.25rem); } .hero p { color: #c9d9e8; font-size: 1.125rem; margin-top: 12px; max-width: 44ch; } .hero select { color: var(--ink); }
 .passi { list-style: none; counter-reset: p; margin: 0; padding: 0; display: grid; gap: 10px; } .passi li { counter-increment: p; display: flex; align-items: center; gap: 12px; font-weight: 500; }
 .passi li::before { content: counter(p); flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--sky); color: var(--navy); font-weight: 700; font-size: .9375rem; display: grid; place-items: center; }
 .plain { padding-block: 40px 4px; }
